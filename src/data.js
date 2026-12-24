@@ -107,19 +107,52 @@ function readSample() {
   }
   // Upgrade existing local samples once, preserving their content and URLs.
   if (!state.publications) {
-    state.articles = state.articles.map(a => ({...a, revision: 1, published_revision: a.status==='published'?1:null}));
-    state.publications = state.articles.filter(a=>a.status==='published').map(a=>({...a,category:state.categories.find(c=>c.id===a.category_id)?.name || null}));
-    state.publicSlugs = state.publications.map(a=>({slug:a.slug,id:a.id}));
+    state.articles = state.articles.map((a) => ({
+      ...a,
+      revision: 1,
+      published_revision: a.status === 'published' ? 1 : null,
+    }));
+    state.publications = state.articles
+      .filter((a) => a.status === 'published')
+      .map((a) => ({
+        ...a,
+        category:
+          state.categories.find((c) => c.id === a.category_id)?.name || null,
+      }));
+    state.publicSlugs = state.publications.map((a) => ({
+      slug: a.slug,
+      id: a.id,
+    }));
+    writeSample(state);
+  }
+  if (!state.revisions) {
+    state.revisions = state.articles.map((a) => sampleRevision(a));
     writeSample(state);
   }
   return state;
+}
+function sampleRevision(article, action = 'draft') {
+  const { title, slug, summary, content, author, category_id } = article;
+  return {
+    id: crypto.randomUUID(),
+    article_id: article.id,
+    workspace_id: article.workspace_id,
+    revision: article.revision,
+    snapshot: { title, slug, summary, content, author, category_id },
+    saved_at: article.updated_at,
+    action:
+      article.revision === article.published_revision ? 'publish' : action,
+  };
 }
 function writeSample(state) {
   localStorage.setItem(storageKey, JSON.stringify(state));
 }
 function unwrap({ data, error }) {
   if (error) {
-    if (error.code === 'PGRST202') throw new Error('The publication migration is required. Follow docs/publication-migration.md before editing.');
+    if (error.code === 'PGRST202')
+      throw new Error(
+        'A database migration is required. Follow docs/publication-migration.md to update this project.',
+      );
     throw new Error(error.message);
   }
   return data;
@@ -157,7 +190,10 @@ export function repository(demo) {
         allRows('articles', workspaceId, 'updated_at'),
         allRows('categories', workspaceId, 'name'),
       ]);
-      if (articles.some(a=>a.revision===undefined)) throw new Error('The publication migration is required. Follow docs/publication-migration.md before editing.');
+      if (articles.some((a) => a.revision === undefined))
+        throw new Error(
+          'The publication migration is required. Follow docs/publication-migration.md before editing.',
+        );
       return { articles, categories };
     },
     async save(article, action = 'draft') {
@@ -166,67 +202,213 @@ export function repository(demo) {
         content: sanitize(article.content),
         category_id: article.category_id || null,
       };
-      validateArticle({...clean,status:action==='publish'?'published':'draft'});
+      validateArticle({
+        ...clean,
+        status: action === 'publish' ? 'published' : 'draft',
+      });
       if (demo) {
         const state = readSample();
         const now = new Date().toISOString();
-        const current=state.articles.find(a=>a.id===clean.id);
-        if(clean.id && (!current || current.revision!==clean.revision)) throw new Error('STALE_EDIT: This article changed. Copy your edits, then reopen the latest version.');
+        const current = state.articles.find((a) => a.id === clean.id);
+        if (clean.id && (!current || current.revision !== clean.revision))
+          throw new Error(
+            'STALE_EDIT: This article changed. Copy your edits, then reopen the latest version.',
+          );
         const saved = {
           ...clean,
           id: clean.id || crypto.randomUUID(),
           created_at: clean.created_at || now,
           updated_at: now,
-          status:action==='publish'?'published':(current?.status || 'draft'),
-          revision:current?current.revision+1:1,
-          published_revision:current?.published_revision || null,
-          published_at:action==='publish'?(current?.published_at || now):(current?.published_at || null),
+          status:
+            action === 'publish' ? 'published' : current?.status || 'draft',
+          revision: current ? current.revision + 1 : 1,
+          published_revision: current?.published_revision || null,
+          published_at:
+            action === 'publish'
+              ? current?.published_at || now
+              : current?.published_at || null,
         };
         if (
           state.articles.some((a) => a.slug === saved.slug && a.id !== saved.id)
         )
           throw new Error('This slug is already used in this workspace.');
-        if(state.publicSlugs.some(s=>s.slug===saved.slug && s.id!==saved.id)) throw new Error('This slug is reserved by another article publication.');
-        if(action==='publish'){
-          saved.published_revision=saved.revision;
-          state.publications=[...state.publications.filter(a=>a.id!==saved.id),{...saved,category:state.categories.find(c=>c.id===saved.category_id)?.name || null}];
-          if(!state.publicSlugs.some(s=>s.id===saved.id && s.slug===saved.slug))state.publicSlugs.push({id:saved.id,slug:saved.slug});
+        if (
+          state.publicSlugs.some(
+            (s) => s.slug === saved.slug && s.id !== saved.id,
+          )
+        )
+          throw new Error(
+            'This slug is reserved by another article publication.',
+          );
+        if (action === 'publish') {
+          saved.published_revision = saved.revision;
+          state.publications = [
+            ...state.publications.filter((a) => a.id !== saved.id),
+            {
+              ...saved,
+              category:
+                state.categories.find((c) => c.id === saved.category_id)
+                  ?.name || null,
+            },
+          ];
+          if (
+            !state.publicSlugs.some(
+              (s) => s.id === saved.id && s.slug === saved.slug,
+            )
+          )
+            state.publicSlugs.push({ id: saved.id, slug: saved.slug });
         }
         state.articles = [
           saved,
           ...state.articles.filter((a) => a.id !== saved.id),
         ];
+        state.revisions.unshift(sampleRevision(saved, action));
         writeSample(state);
         return saved;
       }
-      const {title,slug,summary,category_id,content,author}=clean;
-      return unwrap(await supabase.rpc('save_article_draft',{
-        p_workspace_id:clean.workspace_id,p_article_id:clean.id || null,p_expected_revision:clean.id?clean.revision:null,
-        p_fields:{title,slug,summary,category_id,content,author},p_publish:action==='publish',
-      }).single());
+      const { title, slug, summary, category_id, content, author } = clean;
+      return unwrap(
+        await supabase
+          .rpc('save_article_draft', {
+            p_workspace_id: clean.workspace_id,
+            p_article_id: clean.id || null,
+            p_expected_revision: clean.id ? clean.revision : null,
+            p_fields: { title, slug, summary, category_id, content, author },
+            p_publish: action === 'publish',
+          })
+          .single(),
+      );
+    },
+    async revisions(article, offset = 0) {
+      if (demo)
+        return readSample()
+          .revisions.filter(
+            (r) =>
+              r.workspace_id === article.workspace_id &&
+              r.article_id === article.id,
+          )
+          .sort((a, b) => b.revision - a.revision)
+          .slice(offset, offset + 20);
+      const result = await supabase
+        .from('article_revisions')
+        .select('*')
+        .eq('workspace_id', article.workspace_id)
+        .eq('article_id', article.id)
+        .order('revision', { ascending: false })
+        .range(offset, offset + 19);
+      if (result.error?.code === 'PGRST205' || result.error?.code === '42P01')
+        throw new Error(
+          'Revision history needs the 202612240001_revision_history.sql migration. Existing editing remains available.',
+        );
+      return unwrap(result);
+    },
+    async restore(article, revision) {
+      if (demo) {
+        const state = readSample();
+        const record = state.revisions.find(
+          (r) =>
+            r.article_id === article.id &&
+            r.workspace_id === article.workspace_id &&
+            r.revision === revision,
+        );
+        if (!record) throw new Error('Revision not found or access denied.');
+        const fields = { ...record.snapshot };
+        if (!state.categories.some((c) => c.id === fields.category_id))
+          fields.category_id = null;
+        return this.save({ ...article, ...fields }, 'draft');
+      }
+      return unwrap(
+        await supabase
+          .rpc('restore_article_revision', {
+            p_workspace_id: article.workspace_id,
+            p_article_id: article.id,
+            p_revision: revision,
+            p_expected_revision: article.revision,
+          })
+          .single(),
+      );
+    },
+    async duplicate(article) {
+      const {
+        title,
+        slug,
+        summary,
+        content,
+        author,
+        category_id,
+        workspace_id,
+      } = article;
+      return this.save(
+        {
+          workspace_id,
+          title: `${title.slice(0, 193)} (copy)`,
+          slug: `${slug.slice(0, 120).replace(/-$/, '')}-copy-${crypto.randomUUID().slice(0, 8)}`,
+          summary,
+          content,
+          author,
+          category_id,
+        },
+        'draft',
+      );
     },
     async unpublish(article) {
-      if(demo){
-        const state=readSample();const current=state.articles.find(a=>a.id===article.id);
-        if(!current || current.revision!==article.revision) throw new Error('STALE_EDIT: Reopen the latest article before unpublishing.');
-        const saved={...current,status:'draft',published_at:null,published_revision:null,revision:current.revision+1,updated_at:new Date().toISOString()};
-        state.articles=state.articles.map(a=>a.id===saved.id?saved:a);
-        state.publications=state.publications.filter(a=>a.id!==saved.id);writeSample(state);return saved;
+      if (demo) {
+        const state = readSample();
+        const current = state.articles.find((a) => a.id === article.id);
+        if (!current || current.revision !== article.revision)
+          throw new Error(
+            'STALE_EDIT: Reopen the latest article before unpublishing.',
+          );
+        const saved = {
+          ...current,
+          status: 'draft',
+          published_at: null,
+          published_revision: null,
+          revision: current.revision + 1,
+          updated_at: new Date().toISOString(),
+        };
+        state.articles = state.articles.map((a) =>
+          a.id === saved.id ? saved : a,
+        );
+        state.publications = state.publications.filter(
+          (a) => a.id !== saved.id,
+        );
+        state.revisions.unshift(sampleRevision(saved, 'unpublish'));
+        writeSample(state);
+        return saved;
       }
-      return unwrap(await supabase.rpc('unpublish_article',{p_workspace_id:article.workspace_id,p_article_id:article.id,p_expected_revision:article.revision}).single());
+      return unwrap(
+        await supabase
+          .rpc('unpublish_article', {
+            p_workspace_id: article.workspace_id,
+            p_article_id: article.id,
+            p_expected_revision: article.revision,
+          })
+          .single(),
+      );
     },
     async removeArticle(id, workspaceId, revision) {
       if (demo) {
         const state = readSample();
-        const current=state.articles.find(a=>a.id===id);
-        if(!current || current.revision!==revision) throw new Error('STALE_EDIT: Refresh the article list before deleting.');
+        const current = state.articles.find((a) => a.id === id);
+        if (!current || current.revision !== revision)
+          throw new Error(
+            'STALE_EDIT: Refresh the article list before deleting.',
+          );
         state.articles = state.articles.filter((a) => a.id !== id);
-        state.publications=state.publications.filter(a=>a.id!==id);
-        state.publicSlugs=state.publicSlugs.filter(a=>a.id!==id);
+        state.publications = state.publications.filter((a) => a.id !== id);
+        state.publicSlugs = state.publicSlugs.filter((a) => a.id !== id);
+        state.revisions = state.revisions.filter((a) => a.article_id !== id);
         writeSample(state);
         return;
       }
-      unwrap(await supabase.rpc('delete_article',{p_workspace_id:workspaceId,p_article_id:id,p_expected_revision:revision}));
+      unwrap(
+        await supabase.rpc('delete_article', {
+          p_workspace_id: workspaceId,
+          p_article_id: id,
+          p_expected_revision: revision,
+        }),
+      );
     },
     async saveCategory(category) {
       const name = category.name.trim();
@@ -299,12 +481,10 @@ export function repository(demo) {
     async media(workspaceId, bucket) {
       if (demo) return readSample().media.filter((m) => m.bucket === bucket);
       const rows = unwrap(
-        await supabase.storage
-          .from(bucket)
-          .list(workspaceId, {
-            limit: 100,
-            sortBy: { column: 'created_at', order: 'desc' },
-          }),
+        await supabase.storage.from(bucket).list(workspaceId, {
+          limit: 100,
+          sortBy: { column: 'created_at', order: 'desc' },
+        }),
       );
       return Promise.all(
         rows
@@ -353,7 +533,10 @@ export function repository(demo) {
       );
     },
     async removeMedia(item) {
-      if(item.bucket==='cms-public') throw new Error('Public images are immutable to protect published content. Upload a replacement with a new URL.');
+      if (item.bucket === 'cms-public')
+        throw new Error(
+          'Public images are immutable to protect published content. Upload a replacement with a new URL.',
+        );
       if (demo) {
         const state = readSample();
         state.media = state.media.filter((m) => m.path !== item.path);
@@ -380,7 +563,11 @@ export async function publishedList(workspaceSlug, offset = 0) {
 export async function publishedItem(workspaceSlug, slug) {
   if (!configured)
     return workspaceSlug === sampleWorkspace.slug
-      ? readSample().publications.find(a=>readSample().publicSlugs.some(s=>s.id===a.id && s.slug===slug))
+      ? readSample().publications.find((a) =>
+          readSample().publicSlugs.some(
+            (s) => s.id === a.id && s.slug === slug,
+          ),
+        )
       : null;
   return (
     unwrap(

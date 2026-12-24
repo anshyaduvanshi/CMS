@@ -28,9 +28,11 @@ import {
   Upload,
   Lock,
   PanelLeftClose,
+  Copy,
 } from 'lucide-react';
 import { configurationError, configured, repository, supabase } from './data';
 import { newArticle, templates } from './content';
+import { Login, ResetPassword } from './Auth';
 const ArticleEditor = lazy(() => import('./Editor'));
 const PublicSite = lazy(() => import('./PublicSite'));
 
@@ -57,85 +59,6 @@ function Status({ status }) {
     </span>
   );
 }
-function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function login(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) throw error;
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="login-shell">
-      <div className="login-story">
-        <div className="brand">
-          <BookOpen />
-          Content Studio
-        </div>
-        <span className="eyebrow">YOUR CONTENT. EVERYWHERE.</span>
-        <h1>
-          One place to create.
-          <br />
-          Every place to connect.
-        </h1>
-        <p>
-          Give your team's ideas a home. Deliver articles, guides and stories to
-          any website.
-        </p>
-      </div>
-      <form className="card login-form" onSubmit={login}>
-        <h2>Welcome back</h2>
-        <p className="muted">Sign in to your company workspace.</p>
-        <label>
-          Email
-          <input
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <button className="button primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-        <p className="muted small">
-          Need access or a password reset? Contact the person who manages your
-          CMS. Accounts are provisioned by your operator in this prototype.
-        </p>
-      </form>
-    </div>
-  );
-}
-
 function MediaLibrary({ repo, workspace, run, busy }) {
   const [bucket, setBucket] = useState('cms-public');
   const [items, setItems] = useState([]);
@@ -242,7 +165,7 @@ function MediaLibrary({ repo, workspace, run, busy }) {
                   <button
                     className="icon-button danger"
                     aria-label={`Delete ${m.name}`}
-                    disabled={busy || bucket==='cms-public'}
+                    disabled={busy || bucket === 'cms-public'}
                     onClick={() => {
                       if (
                         window.confirm(
@@ -555,6 +478,9 @@ function Studio() {
   const repo = useMemo(() => repository(demo), [demo]);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(!demo);
+  const [recovering, setRecovering] = useState(
+    window.location.pathname === '/reset-password',
+  );
   const [workspaces, setWorkspaces] = useState([]);
   const [workspaceId, setWorkspaceId] = useState('');
   const [data, setData] = useState({ articles: [], categories: [] });
@@ -564,6 +490,9 @@ function Studio() {
   const [choosing, setChoosing] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState('updated');
+  const [articlePage, setArticlePage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [mobileNav, setMobileNav] = useState(false);
@@ -598,6 +527,7 @@ function Studio() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, value) => {
+      if (_event === 'PASSWORD_RECOVERY') setRecovering(true);
       setSession(value);
       setAuthLoading(false);
     });
@@ -662,13 +592,32 @@ function Studio() {
   const sorted = [...data.articles].sort(
     (a, b) => new Date(b.updated_at) - new Date(a.updated_at),
   );
-  const visible = sorted.filter(
-    (a) =>
-      (filter === 'all' || a.status === filter) &&
-      `${a.title} ${a.summary} ${a.author}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+  useEffect(() => {
+    setArticlePage(0);
+  }, [query, filter, categoryFilter, sortOrder, workspaceId]);
+  const visible = sorted
+    .filter(
+      (a) =>
+        (filter === 'all' ||
+          a.status === filter ||
+          (filter === 'changed' &&
+            a.status === 'published' &&
+            a.revision !== a.published_revision)) &&
+        (categoryFilter === 'all' ||
+          (a.category_id || 'none') === categoryFilter) &&
+        `${a.title} ${a.summary} ${a.author} ${a.slug}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    )
+    .sort((a, b) =>
+      sortOrder === 'title'
+        ? a.title.localeCompare(b.title)
+        : sortOrder === 'oldest'
+          ? new Date(a.updated_at) - new Date(b.updated_at)
+          : new Date(b.updated_at) - new Date(a.updated_at),
+    );
+  const pageCount = Math.max(1, Math.ceil(visible.length / 20));
+  const currentArticlePage = Math.min(articlePage, pageCount - 1);
   const published = data.articles.filter(
     (a) => a.status === 'published',
   ).length;
@@ -683,6 +632,8 @@ function Studio() {
     setMobileNav(false);
     setQuery('');
     setFilter('all');
+    setCategoryFilter('all');
+    setArticlePage(0);
   }
   const create = (template) => {
     setArticle(newArticle(workspace.id, template));
@@ -701,8 +652,19 @@ function Studio() {
         : 'Draft saved. The public version has not changed.',
     );
   }
-  async function unpublish(value){
-    return run(async()=>{const result=await repo.unpublish(value);await reload();return result;},'Article unpublished. It is no longer available through the public API.');
+  async function unpublish(value) {
+    return run(async () => {
+      const result = await repo.unpublish(value);
+      await reload();
+      return result;
+    }, 'Article unpublished. It is no longer available through the public API.');
+  }
+  async function restore(value, revision) {
+    return run(async () => {
+      const result = await repo.restore(value, revision);
+      await reload();
+      return result;
+    }, 'Revision restored as a new draft. The public version has not changed.');
   }
   function table(rows) {
     return (
@@ -741,6 +703,12 @@ function Studio() {
                 </td>
                 <td>
                   <Status status={a.status} />
+                  {a.status === 'published' &&
+                    a.revision !== a.published_revision && (
+                      <small className="change-label">
+                        Unpublished changes
+                      </small>
+                    )}
                 </td>
                 <td className="muted">
                   {data.categories.find((c) => c.id === a.category_id)?.name ||
@@ -749,13 +717,32 @@ function Studio() {
                 <td className="muted nowrap">{date(a.updated_at)}</td>
                 <td>
                   <button
+                    className="icon-button"
+                    disabled={busy}
+                    aria-label={`Duplicate ${a.title}`}
+                    onClick={() =>
+                      run(async () => {
+                        const copy = await repo.duplicate(a);
+                        await reload();
+                        setArticle(copy);
+                        setPage('Articles');
+                      }, 'Article duplicated as a draft.')
+                    }
+                  >
+                    <Copy size={16} />
+                  </button>
+                  <button
                     disabled={busy}
                     className="icon-button danger"
                     aria-label={`Delete ${a.title}`}
                     onClick={() => {
                       if (window.confirm(`Permanently delete “${a.title}”?`))
                         run(async () => {
-                          await repo.removeArticle(a.id, workspace.id, a.revision);
+                          await repo.removeArticle(
+                            a.id,
+                            workspace.id,
+                            a.revision,
+                          );
                           await reload();
                         }, 'Article deleted.');
                     }}
@@ -771,13 +758,13 @@ function Studio() {
           <div className="empty-state">
             <FileText size={30} />
             <h3>
-              {query || filter !== 'all'
+              {query || filter !== 'all' || categoryFilter !== 'all'
                 ? 'No matching articles'
                 : 'Your next story starts here'}
             </h3>
             <p>
-              {query || filter !== 'all'
-                ? 'Try a different search or status.'
+              {query || filter !== 'all' || categoryFilter !== 'all'
+                ? 'Try a different search, category or status.'
                 : 'Create an article or choose a template to get started.'}
             </p>
           </div>
@@ -792,6 +779,17 @@ function Studio() {
       </div>
     );
   if (!demo && !session) return <Login />;
+  if (!demo && recovering)
+    return (
+      <ResetPassword
+        onDone={(updated = true) => {
+          setRecovering(false);
+          window.history.replaceState({}, '', '/');
+          if (updated)
+            setMessage({ type: 'success', text: 'Password updated.' });
+        }}
+      />
+    );
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
@@ -975,6 +973,7 @@ function Studio() {
               repo={repo}
               onSave={save}
               onUnpublish={unpublish}
+              onRestore={restore}
               onClose={() => {
                 setArticle(null);
                 setPage('Articles');
@@ -1129,6 +1128,7 @@ function Studio() {
                           ['all', 'All articles'],
                           ['published', 'Published'],
                           ['draft', 'Drafts'],
+                          ['changed', 'Unpublished changes'],
                         ].map(([value, label]) => (
                           <button
                             key={value}
@@ -1149,7 +1149,62 @@ function Studio() {
                         />
                       </label>
                     </div>
-                    {table(visible)}
+                    <div className="collection-controls">
+                      <label>
+                        Filter category
+                        <select
+                          value={categoryFilter}
+                          onChange={(e) => setCategoryFilter(e.target.value)}
+                        >
+                          <option value="all">All categories</option>
+                          <option value="none">Uncategorized</option>
+                          {data.categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Sort articles
+                        <select
+                          value={sortOrder}
+                          onChange={(e) => setSortOrder(e.target.value)}
+                        >
+                          <option value="updated">Recently updated</option>
+                          <option value="oldest">Oldest updated</option>
+                          <option value="title">Title A–Z</option>
+                        </select>
+                      </label>
+                      <span className="muted">
+                        {visible.length} matching articles
+                      </span>
+                    </div>
+                    {table(
+                      visible.slice(
+                        currentArticlePage * 20,
+                        (currentArticlePage + 1) * 20,
+                      ),
+                    )}
+                    <div className="collection-controls">
+                      <button
+                        className="button"
+                        disabled={currentArticlePage === 0}
+                        onClick={() => setArticlePage(currentArticlePage - 1)}
+                      >
+                        Previous page
+                      </button>
+                      <span>
+                        Page {currentArticlePage + 1} of {pageCount}
+                      </span>
+                      <button
+                        className="button"
+                        disabled={currentArticlePage + 1 >= pageCount}
+                        onClick={() => setArticlePage(currentArticlePage + 1)}
+                      >
+                        Next page
+                      </button>
+                    </div>
                   </div>
                 </>
               )}

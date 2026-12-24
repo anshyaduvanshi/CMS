@@ -19,6 +19,12 @@ With no Supabase environment variables, the application opens in **sample mode**
 
 Sample changes are stored in this browser's local storage. They do not sync to Supabase or another device. The demo is not an authentication or privacy boundary: anyone using the browser can inspect its local data, including simulated private files. Do not put confidential material into sample mode. Large sample images may exceed browser storage limits; use Supabase for real media. To reset the sample, remove the `content-studio-sample-v1` item in browser developer tools → Application → Local Storage. Demo content is never automatically imported into a real workspace.
 
+## December 2026 upgrade
+
+Research and implementation notes: [CMS feature research](docs/cms-feature-research.md). Apply all migrations in order using [the upgrade guide](docs/publication-migration.md), including on an existing project. The initial schema alone is no longer sufficient.
+
+Added revision history with preview and restore, independent draft duplication, category/status filters, slug search, sorting, collection pagination, and Supabase password recovery.
+
 ## What this version does
 
 - Email/password login through Supabase Auth; workspace selection for users assigned to several companies.
@@ -28,12 +34,12 @@ Sample changes are stored in this browser's local storage. They do not sync to S
 - Preview, publishing, unpublishing, deletion, search and status filters.
 - Independent articles created from Blog Post, Setup Guide, Troubleshooting Guide, FAQ or blank templates.
 - Category creation, renaming and deletion. Reassign articles before deleting a category they use.
-- Public and private image libraries with upload/delete, a 5 MB size limit, and PNG/JPEG/WebP/GIF validation. SVG is rejected.
+- Public and private image libraries with upload and private-file deletion, a 5 MB size limit, and PNG/JPEG/WebP/GIF validation. SVG is rejected.
 - Dashboard counts and recently updated content.
 - Published-content list and slug endpoints, plus a small example website at `/example`.
 - SQL migrations, RLS policies, Netlify configuration and automated checks.
 
-**Publishing behavior:** There are no revisions yet. “Update publication” replaces the public article immediately. “Save & unpublish” saves a draft and removes it from delivery. Publishing is not an approval workflow. Deleting an article is permanent. Deleting an image may break any article using its URL.
+**Publishing behavior:** Save draft keeps the current public snapshot unchanged. Publish changes explicitly replaces it. Unpublish removes it from delivery. Stale saves, restores, publishes and deletes are rejected. Revision history records saved versions; restore creates a new draft without changing the live version. Deletion permanently removes the article and its history. Public images are immutable through CMS credentials; upload a new image URL for replacements.
 
 ## The architecture in plain language
 
@@ -63,12 +69,12 @@ The schema starts with an `articles` table intentionally. A future custom-conten
 ## Connect Supabase
 
 1. Create a fresh Supabase project in your own account. Use a separate test project before real company data. Free plans are suitable to evaluate this prototype; review current usage quotas and billing in your provider dashboards.
-2. In Supabase's SQL Editor, run the entire file `supabase/migrations/202612220001_initial.sql` once. It creates tables, policies, functions and the `cms-public` / `cms-private` buckets. Do not run it twice against an already migrated database. With the Supabase CLI, the same timestamped migration can instead be applied with your normal `supabase db push` workflow.
+2. In Supabase's SQL Editor, apply all three files in `supabase/migrations/` in filename order, once each; see [the upgrade guide](docs/publication-migration.md). The first migration is `supabase/migrations/202612220001_initial.sql`. It creates tables, policies, functions and the `cms-public` / `cms-private` buckets. Do not run it twice against an already migrated database. With the Supabase CLI, the same timestamped migration can instead be applied with your normal `supabase db push` workflow.
 3. Under Authentication → Providers, enable email/password authentication. Disable public signup because this version has no self-service onboarding. Keep email confirmation enabled for normal invitations. For an operator-created test user, explicitly confirm the account using the dashboard if appropriate. The application does not trust editable user metadata for authorization.
-4. Under Authentication → Users, create the first user with an email and a strong password. Arrange password delivery/reset outside chat. Real teams should follow their normal account provisioning process. In-app password recovery is not implemented; the operator manages password setup and recovery through Supabase.
+4. Under Authentication → Users, create the first user with an email and a strong password. Arrange password delivery/reset outside chat. Real teams should follow their normal account provisioning process. The login screen supports password recovery through Supabase email. Configure the recovery redirect URLs and email delivery as described in the upgrade guide.
 5. Open `supabase/provision.example.sql`, replace its example email, workspace name and workspace slug, then run it in the SQL Editor. The user must exist first. This creates an Admin membership. For a second company, use a different workspace name/slug and owner. The file is a provisioning example, not an automatic migration.
 6. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from your project API settings. A modern publishable key is preferred; a legacy `anon` key also works. These are browser-visible project identifiers, protected by RLS. **Never use a secret key or `service_role` key in a `VITE_` variable, a browser script, a commit or chat.** Both variables must be provided together.
-7. Set Supabase Auth's Site URL to your local URL for testing, then your CMS URL when deploying. Configure only the redirect URLs you intend to use. This prototype signs in with passwords and does not implement OAuth, invitations or email-link callbacks.
+7. Set Supabase Auth's Site URL to your local URL for testing, then your CMS URL when deploying. Configure only the redirect URLs you intend to use. This app signs in with passwords and handles password-recovery callbacks at `/reset-password`; OAuth and invitations are not implemented.
 8. Restart `npm run dev`. You will now see the real login screen. Sign in, select your workspace and create categories/articles. Real workspaces begin empty.
 
 To create an **Editor**, create their Auth user first. Then run the commented Editor insert in `supabase/provision.example.sql`, with the actual workspace slug and editor email. Changing a role or revoking a membership is also an operator SQL task. Do not grant browser users write access to `workspace_members`.
@@ -221,7 +227,7 @@ netlify.toml                Build, routing and browser security headers
 
 ## Intentionally not implemented
 
-Custom content types/fields, self-service registration and invitations, in-app password recovery, approvals, revision history, autosave, scheduling, multilingual content, per-company API-key management, usage analytics, audit logs, media-reference tracking, complete media pagination, collaborative editing and optimistic concurrency controls. Concurrent edits use last-write-wins. The editor loads workspace content into memory, appropriate for a prototype; large installations need server-side search and pagination. Production operations also need backup/restore procedures, monitoring, abuse controls and an account lifecycle process.
+Custom content types/fields, self-service registration and invitations, approvals, autosave, scheduling, multilingual content, per-company API-key management, usage analytics, audit logs, media-reference tracking, complete media pagination, collaborative editing. Concurrent article mutations use revision checks and reject stale changes. The editor loads workspace content into memory, appropriate for a prototype; large installations need server-side search and pagination. Production operations also need backup/restore procedures, monitoring, abuse controls and an account lifecycle process.
 
 ## Reference documentation
 

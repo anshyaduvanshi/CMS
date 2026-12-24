@@ -3,12 +3,12 @@
 Use **a separate disposable Supabase project**, never Recall AI or real company records. No service-role key is needed by the runner. Local checks do not certify the hosted service.
 
 1. Create a new Supabase project solely for CMS isolation testing. Leave the application's `.env.local` unchanged.
-2. Run `supabase/migrations/202612220001_initial.sql` once in that project's SQL Editor. Use `TEST_SCHEMA_VERSION=1` for this original schema; version 2 is for the later draft/publication migration.
+2. Apply all three files in `supabase/migrations/` in filename order, once each, in that project's SQL Editor. Use `TEST_SCHEMA_VERSION=2` for the publication RPC schema (the history migration preserves this API). Version 1 is only for testing the original initial schema in isolation. The hosted runner does not yet exercise the history RPC; run the local PostgreSQL history suite and manually verify restore in this disposable project as well.
 3. In Authentication → Users, create and confirm these password users: `cms-isolation-a@example.com` and `cms-isolation-b@example.com`. Use different strong test passwords, saved locally. No email delivery is required. Do not reuse company accounts.
 4. Run `supabase/tests/provision-disposable.sql` once. Any existing membership or ID collision aborts the transaction. It creates these exact fixtures:
 
-| Workspace | UUID | Membership |
-| --- | --- | --- |
+| Workspace         | UUID                                   | Membership          |
+| ----------------- | -------------------------------------- | ------------------- |
 | `cms-isolation-a` | `a1100000-0000-4000-8000-000000000001` | A user: Editor only |
 | `cms-isolation-b` | `b2200000-0000-4000-8000-000000000002` | B user: Editor only |
 

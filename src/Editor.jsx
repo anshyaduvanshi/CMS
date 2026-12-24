@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { sanitize, slugify } from './content';
+import RevisionHistory from './RevisionHistory';
 
 export function ArticlePreview({ article, onClose }) {
   return (
@@ -57,6 +58,7 @@ export default function ArticleEditor({
   repo,
   onSave,
   onUnpublish,
+  onRestore,
   onClose,
   busy,
   onError,
@@ -66,6 +68,7 @@ export default function ArticleEditor({
   const [preview, setPreview] = useState(false);
   const [images, setImages] = useState(null);
   const [alt, setAlt] = useState('');
+  const [history, setHistory] = useState(false);
   function change(key, value) {
     setForm((f) => ({ ...f, [key]: value }));
     setDirty(true);
@@ -123,9 +126,23 @@ export default function ArticleEditor({
     }
   }
   async function unpublish() {
-    if(dirty){onError('Save your draft before unpublishing, so your edits are preserved.');return;}
-    if(!window.confirm('Unpublish this article? It will disappear from the public API and example website.'))return;
-    const saved=await onUnpublish(form);if(saved){setForm(saved);setDirty(false);}
+    if (dirty) {
+      onError(
+        'Save your draft before unpublishing, so your edits are preserved.',
+      );
+      return;
+    }
+    if (
+      !window.confirm(
+        'Unpublish this article? It will disappear from the public API and example website.',
+      )
+    )
+      return;
+    const saved = await onUnpublish(form);
+    if (saved) {
+      setForm(saved);
+      setDirty(false);
+    }
   }
   function addLink() {
     const value = window.prompt(
@@ -215,6 +232,15 @@ export default function ArticleEditor({
           </p>
         </div>
         <div className="actions">
+          {form.id && (
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => setHistory(true)}
+            >
+              Revision history
+            </button>
+          )}
           <button className="button" onClick={() => setPreview(true)}>
             <Eye size={16} />
             Preview
@@ -237,14 +263,19 @@ export default function ArticleEditor({
                 ? 'Publish changes'
                 : 'Publish article'}
           </button>
-          {form.status==='published' && <button className="button" disabled={busy} onClick={unpublish}>Unpublish</button>}
+          {form.status === 'published' && (
+            <button className="button" disabled={busy} onClick={unpublish}>
+              Unpublish
+            </button>
+          )}
         </div>
       </div>
       {form.status === 'published' && (
         <div className="notice">
-          This article has a live version. Save draft keeps that version unchanged.
-          Publish changes replaces it with your current content.
-          {form.revision !== form.published_revision && ' You have saved changes that are not published.'}
+          This article has a live version. Save draft keeps that version
+          unchanged. Publish changes replaces it with your current content.
+          {form.revision !== form.published_revision &&
+            ' You have saved changes that are not published.'}
         </div>
       )}
       <div className="editor-grid">
@@ -342,6 +373,25 @@ export default function ArticleEditor({
       </div>
       {preview && (
         <ArticlePreview article={form} onClose={() => setPreview(false)} />
+      )}
+      {history && (
+        <RevisionHistory
+          article={form}
+          repo={repo}
+          busy={busy}
+          onClose={() => setHistory(false)}
+          onRestore={async (revision) => {
+            const saved = await onRestore(form, revision);
+            if (saved) {
+              setForm(saved);
+              editor.commands.setContent(sanitize(saved.content), {
+                emitUpdate: false,
+              });
+              setDirty(false);
+            }
+            return saved;
+          }}
+        />
       )}
       {images && (
         <div className="modal-backdrop">
