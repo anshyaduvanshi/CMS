@@ -1290,7 +1290,7 @@ function Studio() {
           )}
           <footer className="studio-footer">
             <span>Content Studio</span>
-            <span>A little structure. Endless possibilities.</span>
+            <span>Developed by Ansh Ydauvanshi</span>
           </footer>
         </main>
       </div>

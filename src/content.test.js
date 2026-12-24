@@ -77,6 +77,64 @@ describe('safe content handling', () => {
   });
 });
 describe('sample mode publication lifecycle', () => {
+  it.each([
+    ['', 'My First Article!', 'my-first-article'],
+    ['   ', 'My First Article!', 'my-first-article'],
+    [' My_Custom URL---2026! ', 'Another title', 'my-custom-url-2026'],
+    ['existing-url', 'A changed title', 'existing-url'],
+  ])(
+    'saves a usable slug from %j without requiring the generate button',
+    async (slug, title, expected) => {
+      localStorage.clear();
+      const repo = repository(true);
+      const saved = await repo.save({
+        ...newArticle(sampleWorkspace.id),
+        title,
+        slug,
+        author: 'Editor',
+      });
+      expect(saved.slug).toBe(expected);
+      const published = await repo.save(saved, 'publish');
+      expect((await publishedItem(sampleWorkspace.slug, expected)).id).toBe(
+        published.id,
+      );
+    },
+  );
+  it('generates a unique URL for a title without Latin letters and keeps it on subsequent saves', async () => {
+    localStorage.clear();
+    const repo = repository(true);
+    const input = {
+      ...newArticle(sampleWorkspace.id),
+      title: 'नमस्ते',
+      author: 'Editor',
+    };
+    const first = await repo.save(input);
+    const second = await repo.save(input);
+    expect(first.slug).toMatch(/^article-[a-f0-9-]+$/);
+    expect(first.slug).not.toBe(second.slug);
+    expect(
+      (await repo.save({ ...first, title: 'A different title' })).slug,
+    ).toBe(first.slug);
+  });
+  it('rejects collisions after slug normalization without overwriting the original', async () => {
+    localStorage.clear();
+    const repo = repository(true);
+    const input = {
+      ...newArticle(sampleWorkspace.id),
+      title: 'Original',
+      slug: 'custom-url',
+      author: 'Editor',
+    };
+    const original = await repo.save(input);
+    await expect(
+      repo.save({ ...input, title: 'Second', slug: 'Custom URL!' }),
+    ).rejects.toThrow('already used');
+    expect(
+      (await repo.load(sampleWorkspace.id)).articles.find(
+        (a) => a.id === original.id,
+      ).title,
+    ).toBe('Original');
+  });
   it('saves, publishes, unpublishes and deletes independent content', async () => {
     localStorage.clear();
     const repo = repository(true);
@@ -101,7 +159,11 @@ describe('sample mode publication lifecycle', () => {
     expect(
       await publishedItem(sampleWorkspace.slug, draft.slug),
     ).toBeUndefined();
-    await repo.removeArticle(draft.id, sampleWorkspace.id, unpublished.revision);
+    await repo.removeArticle(
+      draft.id,
+      sampleWorkspace.id,
+      unpublished.revision,
+    );
     expect(
       (await repo.load(sampleWorkspace.id)).articles.some(
         (a) => a.id === draft.id,

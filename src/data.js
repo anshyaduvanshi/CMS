@@ -1,5 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
-import { sanitize, validateArticle, validateImage } from './content';
+import {
+  articleSlug,
+  sanitize,
+  validateArticle,
+  validateImage,
+} from './content';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -199,6 +204,7 @@ export function repository(demo) {
     async save(article, action = 'draft') {
       const clean = {
         ...article,
+        slug: articleSlug(article.slug, article.title),
         content: sanitize(article.content),
         category_id: article.category_id || null,
       };

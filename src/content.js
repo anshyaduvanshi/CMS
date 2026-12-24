@@ -46,6 +46,13 @@ export function slugify(value) {
     .slice(0, 160)
     .replace(/-$/, '');
 }
+export function articleSlug(slug, title) {
+  return (
+    slugify(slug || '') ||
+    slugify(title || '') ||
+    `article-${crypto.randomUUID()}`
+  );
+}
 export function sanitize(html) {
   return DOMPurify.sanitize(html || '', {
     ALLOWED_TAGS: [

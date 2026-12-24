@@ -25,7 +25,9 @@ it('supports the sample article lifecycle through the editor UI', async () => {
   );
   await screen.findByRole('heading', { name: 'Create an article' });
   await user.type(screen.getByLabelText('Title'), 'A reusable company blog');
-  await user.click(screen.getByRole('button', { name: 'Generate from title' }));
+  expect(screen.getByLabelText('URL slug').value).toBe(
+    'a-reusable-company-blog',
+  );
   await user.type(screen.getByLabelText('Author'), 'Sample writer');
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
   await screen.findByText('Draft saved. The public version has not changed.');
@@ -42,6 +44,9 @@ it('supports the sample article lifecycle through the editor UI', async () => {
   );
   await user.clear(screen.getByLabelText('Title'));
   await user.type(screen.getByLabelText('Title'), 'An unpublished new title');
+  expect(screen.getByLabelText('URL slug').value).toBe(
+    'a-reusable-company-blog',
+  );
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
   await screen.findByText('Draft saved. The public version has not changed.');
   expect(
@@ -89,6 +94,30 @@ it('manages categories and filters articles without changing other content', asy
   await user.type(screen.getByLabelText('Search articles'), 'invoice');
   expect(screen.getByText('Create your first invoice')).toBeTruthy();
   expect(screen.queryByText('Welcome to your ZapBills workspace')).toBeNull();
+}, 20000);
+it('normalizes a custom slug and regenerates a blank slug on save', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Create article' }),
+  );
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Blank article/,
+    }),
+  );
+  await user.type(await screen.findByLabelText('Title'), 'First Article');
+  await user.clear(screen.getByLabelText('URL slug'));
+  await user.type(screen.getByLabelText('URL slug'), ' My Custom URL!! ');
+  await user.type(screen.getByLabelText('Author'), 'Editor');
+  expect(screen.getByLabelText('URL slug').value).toBe('my-custom-url');
+  await user.clear(screen.getByLabelText('Title'));
+  await user.type(screen.getByLabelText('Title'), 'Updated Article');
+  expect(screen.getByLabelText('URL slug').value).toBe('my-custom-url');
+  await user.clear(screen.getByLabelText('URL slug'));
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+  await screen.findByText('Draft saved. The public version has not changed.');
+  expect(screen.getByLabelText('URL slug').value).toBe('updated-article');
 }, 20000);
 it('example website lists publications and hides drafts', async () => {
   window.history.replaceState({}, '', '/example?workspace=zapbills-sample');

@@ -64,13 +64,19 @@ export default function ArticleEditor({
   onError,
 }) {
   const [form, setForm] = useState({ ...article });
+  const [autoSlug, setAutoSlug] = useState(!article.slug);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState(false);
   const [images, setImages] = useState(null);
   const [alt, setAlt] = useState('');
   const [history, setHistory] = useState(false);
   function change(key, value) {
-    setForm((f) => ({ ...f, [key]: value }));
+    if (key === 'slug') setAutoSlug(!value.trim());
+    setForm((f) => ({
+      ...f,
+      [key]: value,
+      ...(key === 'title' && autoSlug && !f.id ? { slug: slugify(value) } : {}),
+    }));
     setDirty(true);
   }
   const editor = useEditor({
@@ -327,9 +333,19 @@ export default function ArticleEditor({
               value={form.slug}
               maxLength={160}
               onChange={(e) => change('slug', e.target.value)}
+              onBlur={() => {
+                const normalized = slugify(form.slug);
+                if (form.slug !== normalized) change('slug', normalized);
+              }}
+              aria-describedby="slug-help"
               placeholder="your-article-slug"
             />
           </label>
+          <p id="slug-help" className="muted small">
+            Generated from your title. Spaces and punctuation become hyphens;
+            uppercase letters become lowercase. Leave blank to generate on save.
+            Saved URLs stay the same when you edit the title.
+          </p>
           <button
             className="text-button"
             onClick={() => change('slug', slugify(form.title))}

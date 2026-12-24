@@ -125,7 +125,7 @@ export default function PublicSite() {
           </>
         )}
       </main>
-      <footer>Example frontend · Your company controls the design.</footer>
+      <footer>Content Studio · Developed by Ansh Ydauvanshi</footer>
     </div>
   );
 }

@@ -30,6 +30,7 @@ Added revision history with preview and restore, independent draft duplication, 
 - Email/password login through Supabase Auth; workspace selection for users assigned to several companies.
 - Admin and Editor roles. Both manage content, categories and media. Admins also rename their workspace. Provisioning accounts, assigning memberships and changing roles are operator tasks using SQL, not self-service UI features.
 - Reusable Article fields: title, workspace-scoped slug, summary, category, rich-text content, author display name and draft/published status.
+- New article slugs generate from the title automatically. Saves normalize custom slugs and generate a URL when the field is blank, including a unique fallback for titles without Latin letters/numbers. Editing a title keeps an existing saved URL unchanged; duplicate slugs are still rejected.
 - Tiptap editor: headings, bold/italic, lists, links, code blocks, undo/redo and multiple inline images.
 - Preview, publishing, unpublishing, deletion, search and status filters.
 - Independent articles created from Blog Post, Setup Guide, Troubleshooting Guide, FAQ or blank templates.
