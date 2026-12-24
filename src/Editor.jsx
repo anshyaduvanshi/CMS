@@ -1,0 +1,404 @@
+import { useEffect, useState } from 'react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
+import {
+  Bold,
+  Italic,
+  Heading2,
+  List,
+  ListOrdered,
+  Code2,
+  Link,
+  ImagePlus,
+  Undo2,
+  Redo2,
+  Eye,
+  X,
+} from 'lucide-react';
+import { sanitize, slugify } from './content';
+
+export function ArticlePreview({ article, onClose }) {
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="modal preview-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Article preview"
+      >
+        <div className="modal-heading">
+          <span className="eyebrow">CONTENT PREVIEW</span>
+          <button
+            autoFocus
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Close preview"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <p className="muted">Your website controls the final appearance.</p>
+        <h1>{article.title || 'Untitled article'}</h1>
+        <p className="lead">{article.summary}</p>
+        <p className="byline">By {article.author || 'Your author'}</p>
+        <div
+          className="prose"
+          dangerouslySetInnerHTML={{ __html: sanitize(article.content) }}
+        />
+      </section>
+    </div>
+  );
+}
+
+export default function ArticleEditor({
+  article,
+  categories,
+  repo,
+  onSave,
+  onUnpublish,
+  onClose,
+  busy,
+  onError,
+}) {
+  const [form, setForm] = useState({ ...article });
+  const [dirty, setDirty] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [images, setImages] = useState(null);
+  const [alt, setAlt] = useState('');
+  function change(key, value) {
+    setForm((f) => ({ ...f, [key]: value }));
+    setDirty(true);
+  }
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        link: {
+          openOnClick: false,
+          HTMLAttributes: { rel: 'noopener noreferrer' },
+        },
+      }),
+      Image.configure({ allowBase64: true }),
+    ],
+    content: sanitize(article.content),
+    editorProps: {
+      attributes: {
+        'aria-label': 'Article content',
+        role: 'textbox',
+        'aria-multiline': 'true',
+      },
+    },
+    onUpdate: ({ editor }) => change('content', editor.getHTML()),
+  });
+  const active = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      bold: editor?.isActive('bold'),
+      italic: editor?.isActive('italic'),
+      heading: editor?.isActive('heading'),
+      bullet: editor?.isActive('bulletList'),
+      ordered: editor?.isActive('orderedList'),
+      code: editor?.isActive('codeBlock'),
+      link: editor?.isActive('link'),
+    }),
+  });
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const close = () => {
+    if (!dirty || window.confirm('Discard your unsaved changes?')) onClose();
+  };
+  async function submit(action) {
+    const saved = await onSave(form, action);
+    if (saved) {
+      setForm(saved);
+      setDirty(false);
+    }
+  }
+  async function unpublish() {
+    if(dirty){onError('Save your draft before unpublishing, so your edits are preserved.');return;}
+    if(!window.confirm('Unpublish this article? It will disappear from the public API and example website.'))return;
+    const saved=await onUnpublish(form);if(saved){setForm(saved);setDirty(false);}
+  }
+  function addLink() {
+    const value = window.prompt(
+      'Link URL (https:// or mailto:)',
+      editor.getAttributes('link').href || 'https://',
+    );
+    if (value === null) return;
+    if (!value) {
+      editor.chain().focus().unsetLink().run();
+      return;
+    }
+    if (!/^(https?:\/\/|mailto:)/i.test(value)) {
+      onError('Use an https://, http:// or mailto: link.');
+      return;
+    }
+    editor
+      .chain()
+      .focus()
+      .extendMarkRange('link')
+      .setLink({ href: value })
+      .run();
+  }
+  const tools = [
+    [
+      'Bold',
+      Bold,
+      () => editor.chain().focus().toggleBold().run(),
+      active?.bold,
+    ],
+    [
+      'Italic',
+      Italic,
+      () => editor.chain().focus().toggleItalic().run(),
+      active?.italic,
+    ],
+    [
+      'Heading',
+      Heading2,
+      () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+      active?.heading,
+    ],
+    [
+      'Bullet list',
+      List,
+      () => editor.chain().focus().toggleBulletList().run(),
+      active?.bullet,
+    ],
+    [
+      'Numbered list',
+      ListOrdered,
+      () => editor.chain().focus().toggleOrderedList().run(),
+      active?.ordered,
+    ],
+    [
+      'Code block',
+      Code2,
+      () => editor.chain().focus().toggleCodeBlock().run(),
+      active?.code,
+    ],
+    ['Link', Link, addLink, active?.link],
+    [
+      'Insert image',
+      ImagePlus,
+      async () => {
+        try {
+          setImages(await repo.media(article.workspace_id, 'cms-public'));
+        } catch (e) {
+          onError(e.message);
+        }
+      },
+    ],
+    ['Undo', Undo2, () => editor.chain().focus().undo().run()],
+    ['Redo', Redo2, () => editor.chain().focus().redo().run()],
+  ];
+  return (
+    <section className="editor-page">
+      <div className="page-heading">
+        <div>
+          <button className="text-button" onClick={close}>
+            Back to articles
+          </button>
+          <h1>{article.id ? 'Edit article' : 'Create an article'}</h1>
+          <p className="muted">
+            {dirty
+              ? 'You have unsaved changes.'
+              : 'Shape your content, then share it with the world.'}
+          </p>
+        </div>
+        <div className="actions">
+          <button className="button" onClick={() => setPreview(true)}>
+            <Eye size={16} />
+            Preview
+          </button>
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() => submit('draft')}
+          >
+            Save draft
+          </button>
+          <button
+            className="button primary"
+            disabled={busy}
+            onClick={() => submit('publish')}
+          >
+            {busy
+              ? 'Saving…'
+              : form.status === 'published'
+                ? 'Publish changes'
+                : 'Publish article'}
+          </button>
+          {form.status==='published' && <button className="button" disabled={busy} onClick={unpublish}>Unpublish</button>}
+        </div>
+      </div>
+      {form.status === 'published' && (
+        <div className="notice">
+          This article has a live version. Save draft keeps that version unchanged.
+          Publish changes replaces it with your current content.
+          {form.revision !== form.published_revision && ' You have saved changes that are not published.'}
+        </div>
+      )}
+      <div className="editor-grid">
+        <div className="card editor-main">
+          <label>
+            Title
+            <input
+              className="title-input"
+              placeholder="Give your article a title"
+              maxLength={200}
+              value={form.title}
+              onChange={(e) => change('title', e.target.value)}
+            />
+          </label>
+          <label>
+            Summary
+            <textarea
+              rows={3}
+              maxLength={500}
+              placeholder="A short introduction for your readers…"
+              value={form.summary}
+              onChange={(e) => change('summary', e.target.value)}
+            />
+          </label>
+          <div className="field-label">Content</div>
+          <div className="toolbar" aria-label="Formatting toolbar">
+            {tools.map(([name, Icon, action, isActive]) => (
+              <button
+                key={name}
+                type="button"
+                className={isActive ? 'tool active' : 'tool'}
+                aria-label={name}
+                title={name}
+                aria-pressed={Boolean(isActive)}
+                disabled={!editor || busy}
+                onClick={action}
+              >
+                <Icon size={18} />
+              </button>
+            ))}
+          </div>
+          <EditorContent editor={editor} />
+        </div>
+        <aside className="card article-settings">
+          <h3>Article details</h3>
+          <label>
+            URL slug
+            <input
+              value={form.slug}
+              maxLength={160}
+              onChange={(e) => change('slug', e.target.value)}
+              placeholder="your-article-slug"
+            />
+          </label>
+          <button
+            className="text-button"
+            onClick={() => change('slug', slugify(form.title))}
+          >
+            Generate from title
+          </button>
+          <label>
+            Category
+            <select
+              value={form.category_id || ''}
+              onChange={(e) => change('category_id', e.target.value)}
+            >
+              <option value="">Uncategorized</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Author
+            <input
+              placeholder="Name or editorial team"
+              value={form.author}
+              maxLength={120}
+              onChange={(e) => change('author', e.target.value)}
+            />
+          </label>
+          <hr />
+          <h4>Made for any website</h4>
+          <p className="muted">
+            Publish once. Your website fetches the content and chooses how it
+            looks.
+          </p>
+          <p className="muted">
+            Insert images from the public media library. Private media cannot be
+            inserted here.
+          </p>
+        </aside>
+      </div>
+      {preview && (
+        <ArticlePreview article={form} onClose={() => setPreview(false)} />
+      )}
+      {images && (
+        <div className="modal-backdrop">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Insert public image"
+            className="modal"
+          >
+            <div className="modal-heading">
+              <h2>Insert a public image</h2>
+              <button
+                autoFocus
+                className="icon-button"
+                aria-label="Close image picker"
+                onClick={() => setImages(null)}
+              >
+                <X />
+              </button>
+            </div>
+            <p className="muted">
+              Upload images in Media first. All images here are publicly
+              accessible.
+            </p>
+            <label>
+              Alternative text
+              <input
+                value={alt}
+                onChange={(e) => setAlt(e.target.value)}
+                placeholder="Describe the image for readers"
+              />
+            </label>
+            <div className="media-grid">
+              {images.map((m) => (
+                <button
+                  key={m.path}
+                  className="image-choice"
+                  onClick={() => {
+                    editor.chain().focus().setImage({ src: m.url, alt }).run();
+                    setImages(null);
+                    setAlt('');
+                  }}
+                >
+                  <img src={m.url} alt={m.name} />
+                  <span>{m.name}</span>
+                </button>
+              ))}
+            </div>
+            {images.length === 0 && (
+              <p>
+                No public images yet. Save your draft, then upload an image in
+                Media.
+              </p>
+            )}
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}
