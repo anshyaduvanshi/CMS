@@ -19,7 +19,7 @@ it('supports the sample article lifecycle through the editor UI', async () => {
   await screen.findByRole('heading', { name: 'Your content, at a glance.' });
   await user.click(screen.getByRole('button', { name: 'Create article' }));
   await user.click(
-    within(screen.getByRole('dialog')).getByRole('button', {
+    await within(await screen.findByRole('dialog')).findByRole('button', {
       name: /Blog Post/,
     }),
   );
@@ -102,7 +102,7 @@ it('normalizes a custom slug and regenerates a blank slug on save', async () => 
     await screen.findByRole('button', { name: 'Create article' }),
   );
   await user.click(
-    within(screen.getByRole('dialog')).getByRole('button', {
+    await within(await screen.findByRole('dialog')).findByRole('button', {
       name: /Blank article/,
     }),
   );

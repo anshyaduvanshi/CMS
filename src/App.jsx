@@ -31,10 +31,25 @@ import {
   Copy,
 } from 'lucide-react';
 import { configurationError, configured, repository, supabase } from './data';
-import { newArticle, templates } from './content';
+import { newArticle } from './content';
 import { Login, ResetPassword } from './Auth';
 const ArticleEditor = lazy(() => import('./Editor'));
 const PublicSite = lazy(() => import('./PublicSite'));
+const TemplatesPage = lazy(() => import('./Templates'));
+const TemplateChooser = lazy(() =>
+  import('./Templates').then((module) => ({ default: module.TemplateChooser })),
+);
+function templateDraft(workspaceId, template = {}) {
+  return {
+    ...newArticle(workspaceId),
+    id: template.id,
+    revision: template.revision,
+    title: template.name || '',
+    summary: template.description || '',
+    content: template.content || '<p></p>',
+    kind: 'template',
+  };
+}
 
 const navigation = [
   ['Overview', LayoutDashboard],
@@ -641,6 +656,18 @@ function Studio() {
     setPage('Articles');
   };
   async function save(value, action) {
+    if (article?.kind === 'template')
+      return run(async () => {
+        const saved = await repo.saveTemplate({
+          id: value.id,
+          workspace_id: workspace.id,
+          revision: value.revision,
+          name: value.title,
+          description: value.summary,
+          content: value.content,
+        });
+        return templateDraft(workspace.id, saved);
+      }, 'Template saved. Existing articles are unchanged.');
     return run(
       async () => {
         const result = await repo.save(value, action);
@@ -967,7 +994,8 @@ function Studio() {
             </div>
           ) : article ? (
             <ArticleEditor
-              key={article.id || `new-${article.content.slice(0, 20)}`}
+              key={`${article.kind || 'article'}-${article.id || `new-${article.content.slice(0, 20)}`}`}
+              mode={article.kind === 'template' ? 'template' : 'article'}
               article={article}
               categories={data.categories}
               repo={repo}
@@ -976,7 +1004,7 @@ function Studio() {
               onRestore={restore}
               onClose={() => {
                 setArticle(null);
-                setPage('Articles');
+                setPage(article.kind === 'template' ? 'Templates' : 'Articles');
               }}
               busy={busy}
               onError={(text) => setMessage({ type: 'error', text })}
@@ -1229,42 +1257,17 @@ function Studio() {
                 />
               )}
               {page === 'Templates' && (
-                <>
-                  <div className="page-heading">
-                    <div>
-                      <span className="eyebrow">
-                        START WITH A LITTLE STRUCTURE
-                      </span>
-                      <h1>Templates</h1>
-                      <p className="muted">
-                        Choose a starting point. Every article is yours to make
-                        your own.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="template-grid">
-                    {templates.map((t) => (
-                      <button
-                        className="card template-card"
-                        key={t.id}
-                        onClick={() => create(t)}
-                      >
-                        <span className="template-symbol">
-                          <FileText size={25} />
-                        </span>
-                        <h2>{t.name}</h2>
-                        <p className="muted">{t.description}</p>
-                        <span className="text-button">
-                          Use template <ChevronRight size={16} />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="muted">
-                    Templates copy a structure into a new article. Editing the
-                    article never changes the template or any other article.
-                  </p>
-                </>
+                <TemplatesPage
+                  key={workspace.id}
+                  repo={repo}
+                  workspace={workspace}
+                  run={run}
+                  busy={busy}
+                  onChoose={create}
+                  onEdit={(template) =>
+                    setArticle(templateDraft(workspace.id, template))
+                  }
+                />
               )}
               {page === 'API & delivery' && (
                 <ApiPage workspace={workspace} demo={demo} />
@@ -1294,40 +1297,24 @@ function Studio() {
           </footer>
         </main>
       </div>
-      {choosing && (
-        <div className="modal-backdrop">
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Choose a template"
-          >
-            <div className="modal-heading">
-              <h2>What will you create?</h2>
-              <button
-                autoFocus
-                className="icon-button"
-                aria-label="Close templates"
-                onClick={() => setChoosing(false)}
-              >
-                <X />
-              </button>
+      {choosing && workspace && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <div className="modal" role="status">
+                Loading templates…
+              </div>
             </div>
-            <p className="muted">Start fresh or use a reusable structure.</p>
-            <div className="template-options">
-              {templates.map((t) => (
-                <button key={t.id} onClick={() => create(t)}>
-                  <FileText size={22} />
-                  <span>
-                    <strong>{t.name}</strong>
-                    <small>{t.description}</small>
-                  </span>
-                  <ChevronRight size={18} />
-                </button>
-              ))}
-            </div>
-          </section>
-        </div>
+          }
+        >
+          <TemplateChooser
+            key={workspace.id}
+            repo={repo}
+            workspace={workspace}
+            onChoose={create}
+            onClose={() => setChoosing(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

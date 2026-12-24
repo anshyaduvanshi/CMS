@@ -25,15 +25,17 @@ Research and implementation notes: [CMS feature research](docs/cms-feature-resea
 
 Added revision history with preview and restore, independent draft duplication, category/status filters, slug search, sorting, collection pagination, and Supabase password recovery.
 
+Workspace templates now support create, preview, edit, duplicate, and delete through the existing rich-text editor. See [template setup and migration prerequisites](docs/template-migration.md). The template migration is prepared for review and must not be applied to hosted Supabase without approval.
+
 ## What this version does
 
 - Email/password login through Supabase Auth; workspace selection for users assigned to several companies.
-- Admin and Editor roles. Both manage content, categories and media. Admins also rename their workspace. Provisioning accounts, assigning memberships and changing roles are operator tasks using SQL, not self-service UI features.
+- Admin and Editor roles. Both manage content, workspace templates, categories and media. Admins also rename their workspace. Provisioning accounts, assigning memberships and changing roles are operator tasks using SQL, not self-service UI features.
 - Reusable Article fields: title, workspace-scoped slug, summary, category, rich-text content, author display name and draft/published status.
 - New article slugs generate from the title automatically. Saves normalize custom slugs and generate a URL when the field is blank, including a unique fallback for titles without Latin letters/numbers. Editing a title keeps an existing saved URL unchanged; duplicate slugs are still rejected.
 - Tiptap editor: headings, bold/italic, lists, links, code blocks, undo/redo and multiple inline images.
 - Preview, publishing, unpublishing, deletion, search and status filters.
-- Independent articles created from Blog Post, Setup Guide, Troubleshooting Guide, FAQ or blank templates.
+- Independent drafts created from workspace templates, a blank article, or built-in Blog Post, Setup Guide, Troubleshooting Guide, Release Notes, API Documentation and FAQ starters. Customize a starter to save an editable workspace copy.
 - Category creation, renaming and deletion. Reassign articles before deleting a category they use.
 - Public and private image libraries with upload and private-file deletion, a 5 MB size limit, and PNG/JPEG/WebP/GIF validation. SVG is rejected.
 - Dashboard counts and recently updated content.
@@ -70,7 +72,7 @@ The schema starts with an `articles` table intentionally. A future custom-conten
 ## Connect Supabase
 
 1. Create a fresh Supabase project in your own account. Use a separate test project before real company data. Free plans are suitable to evaluate this prototype; review current usage quotas and billing in your provider dashboards.
-2. In Supabase's SQL Editor, apply all three files in `supabase/migrations/` in filename order, once each; see [the upgrade guide](docs/publication-migration.md). The first migration is `supabase/migrations/202612220001_initial.sql`. It creates tables, policies, functions and the `cms-public` / `cms-private` buckets. Do not run it twice against an already migrated database. With the Supabase CLI, the same timestamped migration can instead be applied with your normal `supabase db push` workflow.
+2. In Supabase's SQL Editor, after approval, apply all four files in `supabase/migrations/` in filename order, once each; see [the upgrade guide](docs/publication-migration.md). The first migration is `supabase/migrations/202612220001_initial.sql`. It creates tables, policies, functions and the `cms-public` / `cms-private` buckets. Do not run it twice against an already migrated database. With the Supabase CLI, the same timestamped migration can instead be applied with your normal `supabase db push` workflow.
 3. Under Authentication → Providers, enable email/password authentication. Disable public signup because this version has no self-service onboarding. Keep email confirmation enabled for normal invitations. For an operator-created test user, explicitly confirm the account using the dashboard if appropriate. The application does not trust editable user metadata for authorization.
 4. Under Authentication → Users, create the first user with an email and a strong password. Arrange password delivery/reset outside chat. Real teams should follow their normal account provisioning process. The login screen supports password recovery through Supabase email. Configure the recovery redirect URLs and email delivery as described in the upgrade guide.
 5. Open `supabase/provision.example.sql`, replace its example email, workspace name and workspace slug, then run it in the SQL Editor. The user must exist first. This creates an Admin membership. For a second company, use a different workspace name/slug and owner. The file is a provisioning example, not an automatic migration.

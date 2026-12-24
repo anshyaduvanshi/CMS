@@ -35,7 +35,31 @@ export const templates = [
     content:
       '<h2>What is the most common question?</h2><p>Write a concise answer.</p><h2>What else should readers know?</h2><p>Add helpful details or a related link.</p>',
   },
+  {
+    id: 'release-notes',
+    name: 'Release Notes',
+    description: 'Explain what changed and how to upgrade.',
+    content:
+      '<h2>Release overview</h2><p>Add the version, release date and a short summary.</p><h2>New features</h2><ul><li>Describe a new capability.</li></ul><h2>Improvements and fixes</h2><ul><li>Explain the changes readers should know about.</li></ul><h2>Upgrade instructions</h2><p>Include any required actions and compatibility notes.</p><h2>Known issues</h2><p>List limitations and available workarounds.</p>',
+  },
+  {
+    id: 'api-documentation',
+    name: 'API Documentation',
+    description: 'Document an endpoint with requests, responses and errors.',
+    content:
+      '<h2>Overview</h2><p>Describe the endpoint and its purpose.</p><h2>Authentication</h2><p>Explain the required access. Never include real credentials.</p><h2>Request</h2><p>Add the HTTP method, path and parameters.</p><pre><code>GET /v1/resources</code></pre><h2>Response</h2><p>Describe the returned fields and include an example.</p><pre><code>{ "items": [] }</code></pre><h2>Errors</h2><p>List status codes and how to resolve each error.</p><h2>Limits and pagination</h2><p>Explain request limits and how to retrieve additional results.</p>',
+  },
 ];
+export function validateTemplate(template) {
+  if (!template.name.trim() || template.name.length > 200)
+    throw new Error('Add a template name of 1–200 characters.');
+  if (template.description.length > 500)
+    throw new Error('Keep the template description under 500 characters.');
+  if (template.content.length > 1000000)
+    throw new Error(
+      'This template is too large. Keep images in the media library.',
+    );
+}
 export function slugify(value) {
   return value
     .toLowerCase()
@@ -133,7 +157,7 @@ export function newArticle(workspaceId, template = templates[0]) {
     slug: '',
     summary: '',
     category_id: '',
-    content: template.content,
+    content: sanitize(template.content),
     author: '',
     status: 'draft',
   };

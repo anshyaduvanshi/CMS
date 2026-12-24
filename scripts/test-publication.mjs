@@ -1,3 +1,4 @@
+import { templateChecks } from './template-checks.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -50,6 +51,7 @@ const beforeList = (
 ).rows;
 await db.exec(await migration('202612220002_publication_snapshots.sql'));
 await db.exec(await migration('202612240001_revision_history.sql'));
+await db.exec(await migration('202612240002_article_templates.sql'));
 let passed = 0;
 async function test(name, role, user, fn) {
   await db.exec('begin');
@@ -693,6 +695,18 @@ await test(
     );
   },
 );
+await templateChecks({
+  db,
+  test,
+  deny,
+  A,
+  B,
+  alice,
+  bob,
+  save,
+  get,
+  beforeAPI,
+});
 await db.close();
 console.log(
   `\n${passed} publication-upgrade checks passed against embedded PostgreSQL.`,

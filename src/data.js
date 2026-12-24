@@ -4,6 +4,7 @@ import {
   sanitize,
   validateArticle,
   validateImage,
+  validateTemplate,
 } from './content';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -134,6 +135,10 @@ function readSample() {
     state.revisions = state.articles.map((a) => sampleRevision(a));
     writeSample(state);
   }
+  if (!state.templates) {
+    state.templates = [];
+    writeSample(state);
+  }
   return state;
 }
 function sampleRevision(article, action = 'draft') {
@@ -162,6 +167,21 @@ function unwrap({ data, error }) {
   }
   return data;
 }
+function templateResult(result) {
+  if (['42P01', 'PGRST205'].includes(result.error?.code))
+    throw new Error(
+      'Workspace templates need the article templates migration. See docs/template-migration.md. Blank articles and starter templates are still available.',
+    );
+  if (result.error?.code === 'PGRST116')
+    throw new Error(
+      'This template changed or is no longer available. Reopen the latest template before saving or deleting.',
+    );
+  return unwrap(result);
+}
+function checkSampleWorkspace(workspaceId) {
+  if (workspaceId !== sampleWorkspace.id)
+    throw new Error('Sample templates belong to the sample workspace only.');
+}
 async function allRows(table, workspaceId, order) {
   const rows = [];
   for (let start = 0; ; start += 500) {
@@ -180,6 +200,120 @@ async function allRows(table, workspaceId, order) {
 }
 export function repository(demo) {
   return {
+    async templates(workspaceId) {
+      if (demo) {
+        checkSampleWorkspace(workspaceId);
+        return readSample()
+          .templates.filter((t) => t.workspace_id === workspaceId)
+          .sort((a, b) => a.name.localeCompare(b.name));
+      }
+      // Load in stable pages, independently of articles so an unapplied template
+      // migration cannot prevent access to existing content.
+      const rows = [];
+      for (let offset = 0; ; offset += 500) {
+        const batch = templateResult(
+          await supabase
+            .from('article_templates')
+            .select('*')
+            .eq('workspace_id', workspaceId)
+            .order('name')
+            .order('id')
+            .range(offset, offset + 499),
+        );
+        rows.push(...batch);
+        if (batch.length < 500) return rows;
+      }
+    },
+    async saveTemplate(template) {
+      const fields = {
+        name: (template.name || '').trim(),
+        description: template.description || '',
+        content: sanitize(template.content),
+      };
+      validateTemplate(fields);
+      if (demo) {
+        checkSampleWorkspace(template.workspace_id);
+        const state = readSample();
+        const current = state.templates.find(
+          (t) =>
+            t.id === template.id && t.workspace_id === template.workspace_id,
+        );
+        if (template.id && (!current || current.revision !== template.revision))
+          throw new Error(
+            'This template changed or is no longer available. Reopen the latest template before saving or deleting.',
+          );
+        const now = new Date().toISOString();
+        const saved = {
+          ...fields,
+          workspace_id: template.workspace_id,
+          id: current?.id || crypto.randomUUID(),
+          revision: current ? current.revision + 1 : 1,
+          created_at: current?.created_at || now,
+          updated_at: now,
+        };
+        state.templates = [
+          ...state.templates.filter((t) => t.id !== saved.id),
+          saved,
+        ];
+        writeSample(state);
+        return saved;
+      }
+      if (template.id && !Number.isSafeInteger(template.revision))
+        throw new Error('Reopen the latest template before saving.');
+      return templateResult(
+        await (
+          template.id
+            ? supabase
+                .from('article_templates')
+                .update(fields)
+                .eq('workspace_id', template.workspace_id)
+                .eq('id', template.id)
+                .eq('revision', template.revision)
+            : supabase
+                .from('article_templates')
+                .insert({ ...fields, workspace_id: template.workspace_id })
+        )
+          .select()
+          .single(),
+      );
+    },
+    async duplicateTemplate(template) {
+      return this.saveTemplate({
+        workspace_id: template.workspace_id,
+        name: `${template.name.slice(0, 193)} (copy)`,
+        description: template.description,
+        content: template.content,
+      });
+    },
+    async removeTemplate(template) {
+      if (demo) {
+        checkSampleWorkspace(template.workspace_id);
+        const state = readSample();
+        const current = state.templates.find(
+          (t) =>
+            t.id === template.id && t.workspace_id === template.workspace_id,
+        );
+        if (!current || current.revision !== template.revision)
+          throw new Error(
+            'This template changed or is no longer available. Reopen the latest template before saving or deleting.',
+          );
+        state.templates = state.templates.filter((t) => t.id !== current.id);
+        writeSample(state);
+        return;
+      }
+      if (!template.id || !Number.isSafeInteger(template.revision))
+        throw new Error('Reopen the latest template before deleting.');
+      templateResult(
+        await supabase
+          .from('article_templates')
+          .delete()
+          .eq('workspace_id', template.workspace_id)
+          .eq('id', template.id)
+          .eq('revision', template.revision)
+          .select()
+          .single(),
+      );
+    },
     async workspaces(userId) {
       if (demo) return [sampleWorkspace];
       return unwrap(

@@ -1792,3 +1792,29 @@ hr {
   max-height: 85vh;
   overflow-y: auto;
 }
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.login-page .login-shell {
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+}
+.login-footer {
+  padding: 20px;
+  text-align: center;
+  color: #263832;
+}
+.template-actions {
+  flex-wrap: wrap;
+}
+.template-actions .button {
+  white-space: normal;
+  text-align: left;
+}
+.template-picker {
+  max-height: 85vh;
+  overflow-y: auto;
+}

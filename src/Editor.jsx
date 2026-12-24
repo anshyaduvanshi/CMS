@@ -19,17 +19,19 @@ import {
 import { sanitize, slugify } from './content';
 import RevisionHistory from './RevisionHistory';
 
-export function ArticlePreview({ article, onClose }) {
+export function ArticlePreview({ article, onClose, template = false }) {
   return (
     <div className="modal-backdrop">
       <section
         className="modal preview-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="Article preview"
+        aria-label={template ? 'Template preview' : 'Article preview'}
       >
         <div className="modal-heading">
-          <span className="eyebrow">CONTENT PREVIEW</span>
+          <span className="eyebrow">
+            {template ? 'TEMPLATE PREVIEW' : 'CONTENT PREVIEW'}
+          </span>
           <button
             autoFocus
             className="icon-button"
@@ -39,10 +41,16 @@ export function ArticlePreview({ article, onClose }) {
             <X size={20} />
           </button>
         </div>
-        <p className="muted">Your website controls the final appearance.</p>
+        <p className="muted">
+          {template
+            ? 'This content will be copied into a new draft.'
+            : 'Your website controls the final appearance.'}
+        </p>
         <h1>{article.title || 'Untitled article'}</h1>
         <p className="lead">{article.summary}</p>
-        <p className="byline">By {article.author || 'Your author'}</p>
+        {!template && (
+          <p className="byline">By {article.author || 'Your author'}</p>
+        )}
         <div
           className="prose"
           dangerouslySetInnerHTML={{ __html: sanitize(article.content) }}
@@ -62,7 +70,9 @@ export default function ArticleEditor({
   onClose,
   busy,
   onError,
+  mode = 'article',
 }) {
+  const isTemplate = mode === 'template';
   const [form, setForm] = useState({ ...article });
   const [autoSlug, setAutoSlug] = useState(!article.slug);
   const [dirty, setDirty] = useState(false);
@@ -228,9 +238,17 @@ export default function ArticleEditor({
       <div className="page-heading">
         <div>
           <button className="text-button" onClick={close}>
-            Back to articles
+            {isTemplate ? 'Back to templates' : 'Back to articles'}
           </button>
-          <h1>{article.id ? 'Edit article' : 'Create an article'}</h1>
+          <h1>
+            {isTemplate
+              ? form.id
+                ? 'Edit template'
+                : 'Create a template'
+              : form.id
+                ? 'Edit article'
+                : 'Create an article'}
+          </h1>
           <p className="muted">
             {dirty
               ? 'You have unsaved changes.'
@@ -238,7 +256,7 @@ export default function ArticleEditor({
           </p>
         </div>
         <div className="actions">
-          {form.id && (
+          {!isTemplate && form.id && (
             <button
               className="button"
               disabled={busy}
@@ -256,27 +274,29 @@ export default function ArticleEditor({
             disabled={busy}
             onClick={() => submit('draft')}
           >
-            Save draft
+            {isTemplate ? 'Save template' : 'Save draft'}
           </button>
-          <button
-            className="button primary"
-            disabled={busy}
-            onClick={() => submit('publish')}
-          >
-            {busy
-              ? 'Saving…'
-              : form.status === 'published'
-                ? 'Publish changes'
-                : 'Publish article'}
-          </button>
-          {form.status === 'published' && (
+          {!isTemplate && (
+            <button
+              className="button primary"
+              disabled={busy}
+              onClick={() => submit('publish')}
+            >
+              {busy
+                ? 'Saving…'
+                : form.status === 'published'
+                  ? 'Publish changes'
+                  : 'Publish article'}
+            </button>
+          )}
+          {!isTemplate && form.status === 'published' && (
             <button className="button" disabled={busy} onClick={unpublish}>
               Unpublish
             </button>
           )}
         </div>
       </div>
-      {form.status === 'published' && (
+      {!isTemplate && form.status === 'published' && (
         <div className="notice">
           This article has a live version. Save draft keeps that version
           unchanged. Publish changes replaces it with your current content.
@@ -287,17 +307,21 @@ export default function ArticleEditor({
       <div className="editor-grid">
         <div className="card editor-main">
           <label>
-            Title
+            {isTemplate ? 'Template name' : 'Title'}
             <input
               className="title-input"
-              placeholder="Give your article a title"
+              placeholder={
+                isTemplate
+                  ? 'Name this reusable template'
+                  : 'Give your article a title'
+              }
               maxLength={200}
               value={form.title}
               onChange={(e) => change('title', e.target.value)}
             />
           </label>
           <label>
-            Summary
+            {isTemplate ? 'Description' : 'Summary'}
             <textarea
               rows={3}
               maxLength={500}
@@ -326,61 +350,78 @@ export default function ArticleEditor({
           <EditorContent editor={editor} />
         </div>
         <aside className="card article-settings">
-          <h3>Article details</h3>
-          <label>
-            URL slug
-            <input
-              value={form.slug}
-              maxLength={160}
-              onChange={(e) => change('slug', e.target.value)}
-              onBlur={() => {
-                const normalized = slugify(form.slug);
-                if (form.slug !== normalized) change('slug', normalized);
-              }}
-              aria-describedby="slug-help"
-              placeholder="your-article-slug"
-            />
-          </label>
-          <p id="slug-help" className="muted small">
-            Generated from your title. Spaces and punctuation become hyphens;
-            uppercase letters become lowercase. Leave blank to generate on save.
-            Saved URLs stay the same when you edit the title.
-          </p>
-          <button
-            className="text-button"
-            onClick={() => change('slug', slugify(form.title))}
-          >
-            Generate from title
-          </button>
-          <label>
-            Category
-            <select
-              value={form.category_id || ''}
-              onChange={(e) => change('category_id', e.target.value)}
-            >
-              <option value="">Uncategorized</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Author
-            <input
-              placeholder="Name or editorial team"
-              value={form.author}
-              maxLength={120}
-              onChange={(e) => change('author', e.target.value)}
-            />
-          </label>
-          <hr />
-          <h4>Made for any website</h4>
-          <p className="muted">
-            Publish once. Your website fetches the content and chooses how it
-            looks.
-          </p>
+          {isTemplate ? (
+            <>
+              <h3>Reusable workspace template</h3>
+              <p className="muted">
+                Save a structure your team can reuse. Each new article gets an
+                independent copy of the content and starts as a draft.
+              </p>
+              <p className="muted">
+                Editing or deleting a template does not change existing
+                articles. Templates are never published to your website.
+              </p>
+            </>
+          ) : (
+            <>
+              <h3>Article details</h3>
+              <label>
+                URL slug
+                <input
+                  value={form.slug}
+                  maxLength={160}
+                  onChange={(e) => change('slug', e.target.value)}
+                  onBlur={() => {
+                    const normalized = slugify(form.slug);
+                    if (form.slug !== normalized) change('slug', normalized);
+                  }}
+                  aria-describedby="slug-help"
+                  placeholder="your-article-slug"
+                />
+              </label>
+              <p id="slug-help" className="muted small">
+                Generated from your title. Spaces and punctuation become
+                hyphens; uppercase letters become lowercase. Leave blank to
+                generate on save. Saved URLs stay the same when you edit the
+                title.
+              </p>
+              <button
+                className="text-button"
+                onClick={() => change('slug', slugify(form.title))}
+              >
+                Generate from title
+              </button>
+              <label>
+                Category
+                <select
+                  value={form.category_id || ''}
+                  onChange={(e) => change('category_id', e.target.value)}
+                >
+                  <option value="">Uncategorized</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Author
+                <input
+                  placeholder="Name or editorial team"
+                  value={form.author}
+                  maxLength={120}
+                  onChange={(e) => change('author', e.target.value)}
+                />
+              </label>
+              <hr />
+              <h4>Made for any website</h4>
+              <p className="muted">
+                Publish once. Your website fetches the content and chooses how
+                it looks.
+              </p>
+            </>
+          )}
           <p className="muted">
             Insert images from the public media library. Private media cannot be
             inserted here.
@@ -388,7 +429,11 @@ export default function ArticleEditor({
         </aside>
       </div>
       {preview && (
-        <ArticlePreview article={form} onClose={() => setPreview(false)} />
+        <ArticlePreview
+          article={form}
+          template={isTemplate}
+          onClose={() => setPreview(false)}
+        />
       )}
       {history && (
         <RevisionHistory
