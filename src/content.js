@@ -105,6 +105,15 @@ export function sanitize(html) {
   });
 }
 export function validateArticle(article) {
+  if (
+    article.tags &&
+    (!Array.isArray(article.tags) ||
+      article.tags.length > 20 ||
+      article.tags.some(
+        (t) => typeof t !== 'string' || !t.trim() || t.length > 60,
+      ))
+  )
+    throw new Error('Use at most 20 tags, with 1 to 60 characters each.');
   if (!article.title.trim() || article.title.length > 200)
     throw new Error('Add a title of 1–200 characters.');
   if (

@@ -235,3 +235,7 @@ Custom content types/fields, self-service registration and invitations, approval
 ## Reference documentation
 
 The implementation follows the official [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security), [database function guidance](https://supabase.com/docs/guides/database/functions), [Storage access-control guidance](https://supabase.com/docs/guides/storage/security/access-control) and [Tiptap React setup](https://tiptap.dev/docs/editor/getting-started/install/react). These explain the underlying services; this project's migration and tests define its specific access rules.
+
+## Hosted knowledge bases
+
+Workspace administrators can now design and publish a hosted help center alongside the existing headless API. Read [the Knowledge Base rollout guide](docs/knowledge-base.md) for the new migration, Website Builder workflow, analytics limits, optional domains, and manual Netlify deployment. The hosted migration has not been applied automatically.

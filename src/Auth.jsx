@@ -120,9 +120,6 @@ export function Login() {
           </p>
         </form>
       </div>
-      <footer className="login-footer">
-        <strong>Developed by Ansh Yaduvanshi</strong>
-      </footer>
     </div>
   );
 }

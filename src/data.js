@@ -16,7 +16,7 @@ export const configurationError =
 export const configured = Boolean(url && key);
 export const supabase = configured ? createClient(url, key) : null;
 // Delivery requests deliberately have no signed-in user's session.
-const delivery = configured
+export const delivery = configured
   ? createClient(url, key, {
       auth: {
         persistSession: false,
@@ -104,7 +104,7 @@ function seed() {
   };
 }
 const storageKey = 'content-studio-sample-v1';
-function readSample() {
+export function readSample() {
   let state;
   try {
     state = JSON.parse(localStorage.getItem(storageKey)) || seed();
@@ -142,19 +142,27 @@ function readSample() {
   return state;
 }
 function sampleRevision(article, action = 'draft') {
-  const { title, slug, summary, content, author, category_id } = article;
+  const {
+    title,
+    slug,
+    summary,
+    content,
+    author,
+    category_id,
+    tags = [],
+  } = article;
   return {
     id: crypto.randomUUID(),
     article_id: article.id,
     workspace_id: article.workspace_id,
     revision: article.revision,
-    snapshot: { title, slug, summary, content, author, category_id },
+    snapshot: { title, slug, summary, content, author, category_id, tags },
     saved_at: article.updated_at,
     action:
       article.revision === article.published_revision ? 'publish' : action,
   };
 }
-function writeSample(state) {
+export function writeSample(state) {
   localStorage.setItem(storageKey, JSON.stringify(state));
 }
 function unwrap({ data, error }) {
@@ -406,14 +414,30 @@ export function repository(demo) {
         writeSample(state);
         return saved;
       }
-      const { title, slug, summary, category_id, content, author } = clean;
+      const {
+        title,
+        slug,
+        summary,
+        category_id,
+        content,
+        author,
+        tags = [],
+      } = clean;
       return unwrap(
         await supabase
           .rpc('save_article_draft', {
             p_workspace_id: clean.workspace_id,
             p_article_id: clean.id || null,
             p_expected_revision: clean.id ? clean.revision : null,
-            p_fields: { title, slug, summary, category_id, content, author },
+            p_fields: {
+              title,
+              slug,
+              summary,
+              category_id,
+              content,
+              author,
+              tags,
+            },
             p_publish: action === 'publish',
           })
           .single(),
@@ -452,7 +476,7 @@ export function repository(demo) {
             r.revision === revision,
         );
         if (!record) throw new Error('Revision not found or access denied.');
-        const fields = { ...record.snapshot };
+        const fields = { tags: [], ...record.snapshot };
         if (!state.categories.some((c) => c.id === fields.category_id))
           fields.category_id = null;
         return this.save({ ...article, ...fields }, 'draft');
@@ -487,6 +511,7 @@ export function repository(demo) {
           content,
           author,
           category_id,
+          tags: article.tags || [],
         },
         'draft',
       );
@@ -664,13 +689,15 @@ export function repository(demo) {
         const state = readSample();
         state.media.unshift({ name: file.name, id: name, path, bucket, url });
         writeSample(state);
-        return;
+        return url;
       }
       unwrap(
         await supabase.storage
           .from(bucket)
           .upload(path, file, { contentType: file.type, upsert: false }),
       );
+      if (bucket === 'cms-public')
+        return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
     },
     async removeMedia(item) {
       if (item.bucket === 'cms-public')

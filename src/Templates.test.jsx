@@ -71,7 +71,7 @@ it('manages workspace templates through the reused editor and makes an independe
   );
   await user.click(
     await within(await screen.findByRole('dialog')).findByRole('button', {
-      name: /^Team onboarding Our updated process/,
+      name: /^Team onboarding\s*Our updated process/,
     }),
   );
   await screen.findByRole('heading', { name: 'Create an article' });

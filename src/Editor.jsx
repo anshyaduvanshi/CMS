@@ -366,6 +366,25 @@ export default function ArticleEditor({
             <>
               <h3>Article details</h3>
               <label>
+                Tags (comma separated)
+                <input
+                  value={(form.tags || []).join(', ')}
+                  onChange={(e) =>
+                    change(
+                      'tags',
+                      e.target.value.split(',').map((t) => t.trimStart()),
+                    )
+                  }
+                  onBlur={() =>
+                    change(
+                      'tags',
+                      (form.tags || []).map((t) => t.trim()).filter(Boolean),
+                    )
+                  }
+                  placeholder="setup, billing"
+                />
+              </label>
+              <label>
                 URL slug
                 <input
                   value={form.slug}

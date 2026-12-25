@@ -11,7 +11,8 @@
     "test:local": "npm run test:unit && npm run test:security",
     "test:unit": "vitest run --config vitest.config.js",
     "test:security": "node scripts/test-security.mjs && node scripts/test-publication.mjs",
-    "test:live": "node --env-file=.env.test.local scripts/test-live.mjs"
+    "test:live": "node --env-file=.env.test.local scripts/test-live.mjs",
+    "test:browser": "node scripts/test-kb-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.90.0",

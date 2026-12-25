@@ -34,6 +34,8 @@ import { configurationError, configured, repository, supabase } from './data';
 import { newArticle } from './content';
 import { Login, ResetPassword } from './Auth';
 const ArticleEditor = lazy(() => import('./Editor'));
+const WebsiteBuilder = lazy(() => import('./WebsiteBuilder'));
+const KnowledgeBase = lazy(() => import('./KnowledgeBase'));
 const PublicSite = lazy(() => import('./PublicSite'));
 const TemplatesPage = lazy(() => import('./Templates'));
 const TemplateChooser = lazy(() =>
@@ -57,6 +59,7 @@ const navigation = [
   ['Categories', FolderOpen],
   ['Media', Image],
   ['Templates', Blocks],
+  ['Website Builder', Globe],
   ['API & delivery', Code2],
   ['Settings', Settings],
 ];
@@ -480,7 +483,14 @@ export default function App() {
         </div>
       }
     >
-      {window.location.pathname.startsWith('/example') ? (
+      {window.location.pathname === '/kb' ||
+      window.location.pathname.startsWith('/kb/') ? (
+        <KnowledgeBase />
+      ) : configured &&
+        import.meta.env.VITE_CMS_HOSTNAME &&
+        window.location.hostname !== import.meta.env.VITE_CMS_HOSTNAME ? (
+        <KnowledgeBase domain />
+      ) : window.location.pathname.startsWith('/example') ? (
         <PublicSite />
       ) : (
         <Studio />
@@ -502,6 +512,7 @@ function Studio() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState('Overview');
   const [article, setArticle] = useState(null);
+  const [websiteDirty, setWebsiteDirty] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -638,7 +649,7 @@ function Studio() {
   ).length;
   function navigate(next) {
     if (
-      article &&
+      (article || websiteDirty) &&
       !window.confirm('Leave the editor? Any unsaved changes will be lost.')
     )
       return;
@@ -840,7 +851,7 @@ function Studio() {
               disabled={busy}
               onChange={(e) => {
                 if (
-                  article &&
+                  (article || websiteDirty) &&
                   !window.confirm(
                     'Switch workspace and discard unsaved changes?',
                   )
@@ -866,19 +877,24 @@ function Studio() {
         </div>
         <span className="nav-label">WORKSPACE</span>
         <nav>
-          {navigation.map(([name, Icon]) => (
-            <button
-              className={page === name ? 'nav-item selected' : 'nav-item'}
-              key={name}
-              onClick={() => navigate(name)}
-            >
-              <Icon size={19} />
-              {name}
-              {name === 'Articles' && (
-                <span className="nav-count">{data.articles.length}</span>
-              )}
-            </button>
-          ))}
+          {navigation
+            .filter(
+              ([name]) =>
+                name !== 'Website Builder' || workspace?.role === 'admin',
+            )
+            .map(([name, Icon]) => (
+              <button
+                className={page === name ? 'nav-item selected' : 'nav-item'}
+                key={name}
+                onClick={() => navigate(name)}
+              >
+                <Icon size={19} />
+                {name}
+                {name === 'Articles' && (
+                  <span className="nav-count">{data.articles.length}</span>
+                )}
+              </button>
+            ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-tip">
@@ -911,7 +927,7 @@ function Studio() {
                 aria-label="Sign out"
                 onClick={() => {
                   if (
-                    !article ||
+                    (!article && !websiteDirty) ||
                     window.confirm('Sign out and discard unsaved changes?')
                   )
                     run(async () => {
@@ -1269,6 +1285,15 @@ function Studio() {
                   }
                 />
               )}
+              {page === 'Website Builder' && workspace.role === 'admin' && (
+                <WebsiteBuilder
+                  key={workspace.id}
+                  workspace={workspace}
+                  repo={repo}
+                  demo={demo}
+                  onDirtyChange={setWebsiteDirty}
+                />
+              )}
               {page === 'API & delivery' && (
                 <ApiPage workspace={workspace} demo={demo} />
               )}
@@ -1293,7 +1318,6 @@ function Studio() {
           )}
           <footer className="studio-footer">
             <span>Content Studio</span>
-            <span>Developed by Ansh Ydauvanshi</span>
           </footer>
         </main>
       </div>

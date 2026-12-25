@@ -1,3 +1,4 @@
+import { knowledgeBaseChecks } from './kb-checks.mjs';
 import { templateChecks } from './template-checks.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
@@ -52,6 +53,7 @@ const beforeList = (
 await db.exec(await migration('202612220002_publication_snapshots.sql'));
 await db.exec(await migration('202612240001_revision_history.sql'));
 await db.exec(await migration('202612240002_article_templates.sql'));
+await db.exec(await migration('202612250001_knowledge_base.sql'));
 let passed = 0;
 async function test(name, role, user, fn) {
   await db.exec('begin');
@@ -116,7 +118,7 @@ await test(
     const rows = (await db.query('select * from public.articles order by id'))
       .rows;
     assert.deepEqual(
-      rows.map(({ revision, published_revision, ...a }) => a),
+      rows.map(({ revision, published_revision, tags, ...a }) => a),
       beforeArticles,
     );
     assert.deepEqual(
@@ -706,6 +708,20 @@ await templateChecks({
   save,
   get,
   beforeAPI,
+});
+await knowledgeBaseChecks({
+  db,
+  test,
+  deny,
+  A,
+  B,
+  alice,
+  bob,
+  save,
+  get,
+  beforeAPI,
+  live,
+  draft,
 });
 await db.close();
 console.log(
