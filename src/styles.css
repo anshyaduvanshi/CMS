@@ -1818,3 +1818,14 @@ hr {
   max-height: 85vh;
   overflow-y: auto;
 }
+
+.prose video,
+.tiptap video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 650px;
+  margin: 20px 0;
+  border-radius: 12px;
+  background: #111;
+}

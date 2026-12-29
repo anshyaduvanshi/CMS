@@ -4,14 +4,9 @@ import {
   isCleanPublicPath,
   normalizePublicPath,
 } from './publicRoutes';
-import {
-  Rocket,
-  RefreshCw,
-  Layers,
-  CreditCard,
-  Wrench,
-  CircleHelp,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import CategoryIcon from './CategoryIcon';
+import { presentedCategories, loadCategoryArticles } from './categorySettings';
 import { useEffect, useId, useMemo, useState } from 'react';
 import {
   cleanConfig,
@@ -205,29 +200,21 @@ function Section({ section, site, api, base, preview, onSearch }) {
       <h2>{section.heading}</h2>
       {section.type === 'categories' ? (
         <div className="kb-cards">
-          {categories.slice(0, section.limit).map((cat, index) => (
+          {categories.slice(0, section.limit).map((cat) => (
             <a
               className="kb-card"
               href={`${base}/category/${cat.slug}`}
               key={cat.slug}
             >
-              <span className="kb-folder">
-                {(() => {
-                  const Icon = [
-                    Rocket,
-                    RefreshCw,
-                    Layers,
-                    CreditCard,
-                    Wrench,
-                    CircleHelp,
-                  ][index % 6];
-                  return <Icon size={20} aria-hidden="true" />;
-                })()}
+              <span className="kb-folder kb-category-icon">
+                <CategoryIcon name={cat.icon} />
               </span>
-              <h3>{cat.name}</h3>
-              <p>
-                {cat.count} {cat.count === 1 ? 'article' : 'articles'} →
-              </p>
+              <h3>{cat.displayTitle}</h3>
+              {cat.description && <p>{cat.description}</p>}
+              <span className="kb-category-action">
+                {cat.actionText}
+                <ArrowRight size={18} aria-hidden="true" />
+              </span>
             </a>
           ))}
           {!categories.length && <p>No published categories yet.</p>}
@@ -312,6 +299,128 @@ function Listing({ site, api, base, category, query, page, navigate }) {
     </section>
   );
 }
+function FaqAnswer({ item, site, api }) {
+  const [open, setOpen] = useState(false);
+  const answer = useRequest(
+    () => (open ? api.article(site.slug, item.slug) : null),
+    [api, site.slug, item.slug, open],
+  );
+  return (
+    <details
+      className="kb-faq-item"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>{item.title}</summary>
+      {open && (
+        <div className="kb-faq-answer">
+          <RequestState state={answer} />
+          {answer.data && (
+            <div
+              className="kb-prose"
+              dangerouslySetInnerHTML={{
+                __html: sanitize(answer.data.content),
+              }}
+            />
+          )}
+          {!answer.loading && !answer.error && !answer.data && (
+            <p>This answer is no longer published.</p>
+          )}
+        </div>
+      )}
+    </details>
+  );
+}
+function CategoryPage({ site, api, base, categorySlug, page, navigate }) {
+  const category = site.categories.find((c) => c.slug === categorySlug);
+  const result = useRequest(
+    () =>
+      category
+        ? loadCategoryArticles(
+            api,
+            site.slug,
+            category.slug,
+            category.articleOrder,
+          )
+        : [],
+    [api, site.slug, categorySlug, JSON.stringify(category?.articleOrder)],
+  );
+  if (!category) return <NotFound base={base} />;
+  const items = result.data || [];
+  return (
+    <section className="kb-section kb-category-page">
+      <nav className="kb-breadcrumb" aria-label="Breadcrumb">
+        <a href={base}>Home</a>
+        <span>/</span>
+        <span>{category.displayTitle}</span>
+      </nav>
+      <div className="kb-category-heading">
+        <span className="kb-folder kb-category-icon">
+          <CategoryIcon name={category.icon} />
+        </span>
+        <div>
+          <h1>{category.displayTitle}</h1>
+          {category.description && <p>{category.description}</p>}
+        </div>
+      </div>
+      <RequestState state={result} />
+      {category.layout === 'steps' ? (
+        <ol className="kb-steps">
+          {items.map((a, index) => (
+            <li key={a.id}>
+              <a className="kb-step-card" href={`${base}/article/${a.slug}`}>
+                <span
+                  className="kb-step-number"
+                  aria-label={`Step ${index + 1}`}
+                >
+                  {index + 1}
+                </span>
+                <span className="kb-step-copy">
+                  <strong>{a.title}</strong>
+                  {a.summary && <span>{a.summary}</span>}
+                </span>
+                <ArrowRight size={22} aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ol>
+      ) : category.layout === 'faq' ? (
+        <div className="kb-faq">
+          {items.map((a) => (
+            <FaqAnswer key={a.id} item={a} site={site} api={api} />
+          ))}
+        </div>
+      ) : (
+        <>
+          <Cards items={items.slice(page * 12, page * 12 + 12)} base={base} />
+          {items.length > 12 && (
+            <nav className="kb-pagination" aria-label="Category pages">
+              <button
+                disabled={!page}
+                onClick={() =>
+                  navigate(`${base}/category/${categorySlug}?page=${page - 1}`)
+                }
+              >
+                Previous page
+              </button>
+              <span>Page {page + 1}</span>
+              <button
+                disabled={(page + 1) * 12 >= items.length}
+                onClick={() =>
+                  navigate(`${base}/category/${categorySlug}?page=${page + 1}`)
+                }
+              >
+                Next page
+              </button>
+            </nav>
+          )}
+        </>
+      )}
+      {!result.loading && !result.error && !items.length && (
+        <p>No published articles in this category yet.</p>
+      )}
+    </section>
+  );
+}
 export function articleDocument(content) {
   const doc = new DOMParser().parseFromString(sanitize(content), 'text/html');
   const headings = [...doc.querySelectorAll('h1,h2,h3,h4')].map((h, i) => {
@@ -329,6 +438,35 @@ function Article({ site, api, base, articleSlug, preview }) {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const a = result.data;
+  const category = site.categories.find((c) => c.slug === a?.category_slug);
+  const steps = useRequest(
+    () =>
+      a && category?.layout === 'steps'
+        ? loadCategoryArticles(
+            api,
+            site.slug,
+            category.slug,
+            category.articleOrder,
+          )
+        : [],
+    [
+      api,
+      site.slug,
+      a?.id,
+      category?.layout,
+      JSON.stringify(category?.articleOrder),
+    ],
+  );
+  const stepIndex = steps.data?.findIndex((item) => item.id === a?.id) ?? -1;
+  const previous =
+    category?.layout === 'steps' ? steps.data?.[stepIndex - 1] : a?.previous;
+  const next =
+    category?.layout === 'steps'
+      ? stepIndex >= 0
+        ? steps.data?.[stepIndex + 1]
+        : null
+      : a?.next;
+
   useEffect(() => {
     if (!a || preview) return;
     const oldTitle = window.document.title;
@@ -374,7 +512,10 @@ function Article({ site, api, base, articleSlug, preview }) {
           <a href={base}>Home</a>
           <span>/</span>
           <a href={`${base}/category/${a.category_slug}`}>
-            {a.category || 'Uncategorized'}
+            {site.categories.find((c) => c.slug === a.category_slug)
+              ?.displayTitle ||
+              a.category ||
+              'Uncategorized'}
           </a>
           <span>/</span>
           <span>{a.title}</span>
@@ -440,14 +581,23 @@ function Article({ site, api, base, articleSlug, preview }) {
           <p role="status">{feedback}</p>
         </div>
         {message && <p role="status">{message}</p>}
+        {category?.layout === 'steps' && <RequestState state={steps} />}
         <nav className="kb-pagination" aria-label="Article navigation">
-          {a.previous && (
-            <a href={`${base}/article/${a.previous.slug}`}>
-              ← {a.previous.title}
+          {previous && (
+            <a href={`${base}/article/${previous.slug}`}>
+              ←{' '}
+              {category?.layout === 'steps'
+                ? `Previous step: ${previous.title}`
+                : previous.title}
             </a>
           )}
-          {a.next && (
-            <a href={`${base}/article/${a.next.slug}`}>{a.next.title} →</a>
+          {next && (
+            <a href={`${base}/article/${next.slug}`}>
+              {category?.layout === 'steps'
+                ? `Next step: ${next.title}`
+                : next.title}{' '}
+              →
+            </a>
           )}
         </nav>
         <h2>Related articles</h2>
@@ -494,7 +644,11 @@ export function KnowledgeView({
   basePath,
 }) {
   const site = useMemo(
-    () => ({ ...raw, config: cleanConfig(raw.config) }),
+    () => ({
+      ...raw,
+      config: cleanConfig(raw.config),
+      categories: presentedCategories(raw.categories, raw.config),
+    }),
     [raw],
   );
   const base = basePath ?? websiteBase(site.slug, site.config);
@@ -586,8 +740,7 @@ export function KnowledgeView({
             <h2>Browse topics</h2>
             {site.categories.map((cat) => (
               <a href={`${base}/category/${cat.slug}`} key={cat.slug}>
-                {cat.name}
-                <span>{cat.count}</span>
+                {cat.displayTitle}
               </a>
             ))}
           </aside>
@@ -649,12 +802,12 @@ export function KnowledgeView({
               preview={preview}
             />
           ) : kind === 'category' && identifier ? (
-            <Listing
+            <CategoryPage
+              key={identifier}
               site={site}
               api={api}
               base={base}
-              category={identifier}
-              query=""
+              categorySlug={identifier}
               page={Math.min(
                 8333,
                 Math.max(0, parseInt(url.searchParams.get('page')) || 0),

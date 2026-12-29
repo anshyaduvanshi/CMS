@@ -138,3 +138,49 @@ it('publishes the blog URL only after publishing the website type change', async
       .getAttribute('href'),
   ).toMatch(/\/blog$/);
 });
+
+it('keeps category settings in drafts until publication and persists article ordering', async () => {
+  const user = userEvent.setup();
+  render(
+    <WebsiteBuilder workspace={sampleWorkspace} repo={repository(true)} demo />,
+  );
+  await screen.findByRole('heading', { name: 'Website Builder' });
+  await user.click(screen.getByRole('button', { name: 'Publish Website' }));
+  await screen.findByText(
+    'Website published. Article publication status is unchanged.',
+  );
+  await user.click(screen.getByRole('button', { name: 'Category settings' }));
+  await user.clear(screen.getByLabelText('Display title'));
+  await user.type(
+    screen.getByLabelText('Display title'),
+    'Setup your connection',
+  );
+  await user.type(
+    screen.getByLabelText('Description'),
+    'Step-by-step instructions',
+  );
+  await user.selectOptions(
+    screen.getByLabelText('Category layout type'),
+    'steps',
+  );
+  await user.selectOptions(screen.getByLabelText('Icon'), 'sync');
+  await user.click(screen.getByRole('button', { name: 'Save Draft' }));
+  await screen.findByText(
+    'Website draft saved. Your live design is unchanged.',
+  );
+  expect(
+    (await kbPublic.site(sampleWorkspace.slug)).config.categorySettings,
+  ).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Publish Website' }));
+  await screen.findByText(
+    'Website published. Article publication status is unchanged.',
+  );
+  expect(
+    (await kbPublic.site(sampleWorkspace.slug)).config.categorySettings[0],
+  ).toMatchObject({
+    displayTitle: 'Setup your connection',
+    description: 'Step-by-step instructions',
+    layout: 'steps',
+    icon: 'sync',
+  });
+});

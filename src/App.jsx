@@ -232,7 +232,11 @@ function Categories({
         <div>
           <span className="eyebrow">A LITTLE ORGANIZATION</span>
           <h1>Categories</h1>
-          <p className="muted">Make your content easier to find and explore.</p>
+          <p className="muted">
+            Make your content easier to find and explore. Customize public
+            titles, descriptions, icons and step order in Website Builder &gt;
+            Category settings.
+          </p>
         </div>
       </div>
       <form

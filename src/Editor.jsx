@@ -1,3 +1,4 @@
+import VideoNode from './VideoNode';
 import { useEffect, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -11,12 +12,13 @@ import {
   Code2,
   Link,
   ImagePlus,
+  Video,
   Undo2,
   Redo2,
   Eye,
   X,
 } from 'lucide-react';
-import { sanitize, slugify } from './content';
+import { sanitize, slugify, safeVideoUrl } from './content';
 import RevisionHistory from './RevisionHistory';
 
 export function ArticlePreview({ article, onClose, template = false }) {
@@ -91,6 +93,7 @@ export default function ArticleEditor({
   }
   const editor = useEditor({
     extensions: [
+      VideoNode,
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         link: {
@@ -222,12 +225,31 @@ export default function ArticleEditor({
     [
       'Insert image',
       ImagePlus,
+      Video,
       async () => {
         try {
           setImages(await repo.media(article.workspace_id, 'cms-public'));
         } catch (e) {
           onError(e.message);
         }
+      },
+    ],
+    [
+      'Insert video',
+      Video,
+      () => {
+        const value = window.prompt('HTTPS video URL (MP4 or WebM)');
+        if (!value) return;
+        const src = safeVideoUrl(value.trim());
+        if (!src) {
+          onError('Enter an HTTPS URL for a hosted video file.');
+          return;
+        }
+        editor
+          .chain()
+          .focus()
+          .insertContent({ type: 'video', attrs: { src } })
+          .run();
       },
     ],
     ['Undo', Undo2, () => editor.chain().focus().undo().run()],

@@ -77,8 +77,19 @@ export function articleSlug(slug, title) {
     `article-${crypto.randomUUID()}`
   );
 }
+export function safeVideoUrl(value) {
+  if (typeof value !== 'string') return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password
+      ? url.href
+      : '';
+  } catch {
+    return '';
+  }
+}
 export function sanitize(html) {
-  return DOMPurify.sanitize(html || '', {
+  const clean = DOMPurify.sanitize(html || '', {
     ALLOWED_TAGS: [
       'p',
       'br',
@@ -99,10 +110,47 @@ export function sanitize(html) {
       'a',
       'img',
       'hr',
+      'video',
+      'source',
     ],
-    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'width', 'height'],
+    ALLOWED_ATTR: [
+      'href',
+      'src',
+      'alt',
+      'title',
+      'width',
+      'height',
+      'controls',
+      'preload',
+      'playsinline',
+      'type',
+    ],
     ALLOW_DATA_ATTR: false,
   });
+  const doc = new DOMParser().parseFromString(clean, 'text/html');
+  for (const video of doc.querySelectorAll('video')) {
+    if (video.hasAttribute('src')) {
+      const src = safeVideoUrl(video.getAttribute('src'));
+      if (!src) {
+        video.remove();
+        continue;
+      }
+      video.setAttribute('src', src);
+    }
+    for (const source of video.querySelectorAll('source')) {
+      const src = safeVideoUrl(source.getAttribute('src'));
+      if (!src) source.remove();
+      else source.setAttribute('src', src);
+    }
+    if (!video.hasAttribute('src') && !video.querySelector('source')) {
+      video.remove();
+      continue;
+    }
+    video.setAttribute('controls', '');
+    video.setAttribute('preload', 'none');
+    video.setAttribute('playsinline', '');
+  }
+  return doc.body.innerHTML;
 }
 export function validateArticle(article) {
   if (

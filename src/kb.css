@@ -788,3 +788,150 @@
     transform: none;
   }
 }
+
+/* CMS-configured category cards and ordered navigation. */
+.kb-root .kb-category-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: #eaf2ff;
+  color: #2563eb;
+  flex-shrink: 0;
+  margin-bottom: 14px;
+}
+.kb-root.kb-dark .kb-category-icon {
+  background: #243854;
+  color: #93c5fd;
+}
+.kb-root .kb-category-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.kb-root .kb-section-categories .kb-card {
+  min-height: max(var(--kb-card-height), 250px);
+}
+.kb-category-heading {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  margin: 28px 0;
+}
+.kb-category-heading p {
+  color: var(--kb-muted);
+  max-width: 850px;
+}
+.kb-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.kb-root .kb-step-card {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 24px;
+  color: var(--kb-text);
+  background: var(--kb-card);
+  border: 1px solid var(--kb-border);
+  border-radius: 14px;
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+.kb-root .kb-step-card:hover {
+  transform: scale(1.03);
+  box-shadow: var(--kb-card-shadow);
+  border-color: var(--kb-primary);
+  text-decoration: none;
+}
+.kb-step-number {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #eaf2ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+.kb-dark .kb-step-number {
+  background: #243854;
+  color: #93c5fd;
+}
+.kb-step-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kb-step-copy strong {
+  display: block;
+  font-size: 1.15em;
+}
+.kb-step-copy > span {
+  display: block;
+  color: var(--kb-muted);
+  margin-top: 6px;
+}
+.kb-step-card > svg {
+  flex-shrink: 0;
+}
+.kb-faq {
+  display: grid;
+  gap: 16px;
+}
+.kb-faq-item {
+  border: 1px solid var(--kb-border);
+  border-radius: 14px;
+  background: var(--kb-card);
+  overflow-wrap: anywhere;
+}
+.kb-faq-item summary {
+  cursor: pointer;
+  padding: 24px;
+  font-size: 1.12em;
+  font-weight: 650;
+}
+.kb-faq-item[open] summary {
+  border-bottom: 1px solid var(--kb-border);
+}
+.kb-faq-answer {
+  padding: 0 24px 20px;
+}
+.kb-prose video,
+.prose video,
+.tiptap video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 650px;
+  margin: 20px 0;
+  border-radius: 12px;
+  background: #111;
+}
+@media (max-width: 600px) {
+  .kb-root .kb-step-card {
+    padding: 18px;
+    gap: 12px;
+  }
+  .kb-category-heading {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kb-root .kb-step-card {
+    transition: none;
+  }
+  .kb-root .kb-step-card:hover {
+    transform: none;
+  }
+}

@@ -1,3 +1,4 @@
+import CategorySettings from './CategorySettingsPanel';
 import { websiteBase } from './publicRoutes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -42,7 +43,7 @@ export function WebsitePreview({ site, api, width = '1200px' }) {
         sandbox="allow-same-origin"
         referrerPolicy="no-referrer"
         srcDoc={
-          '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https: data: blob:; font-src \'none\'; form-action \'none\'; base-uri \'none\'"></head><body style="margin:0"><div id="preview"></div></body></html>'
+          '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https: data: blob:; media-src https:; font-src \'none\'; form-action \'none\'; base-uri \'none\'"></head><body style="margin:0"><div id="preview"></div></body></html>'
         }
         onLoad={(e) =>
           setMount(e.currentTarget.contentDocument?.getElementById('preview'))
@@ -227,6 +228,7 @@ export default function WebsiteBuilder({
   const [site, setSite] = useState(null);
   const [config, setConfig] = useState(defaultConfig(workspace.name));
   const [articles, setArticles] = useState([]);
+  const [cmsCategories, setCmsCategories] = useState([]);
   const [metrics, setMetrics] = useState([]);
   const [domain, setDomain] = useState(null);
   const [hostname, setHostname] = useState('');
@@ -249,14 +251,16 @@ export default function WebsiteBuilder({
       service.publications(workspace),
       service.domain(workspace),
       service.analytics(workspace),
+      repo.load(workspace.id),
     ])
-      .then(([s, a, d, m]) => {
+      .then(([s, a, d, m, content]) => {
         if (active) {
           setSite(s);
           setConfig(
             cleanConfig({ ...defaultConfig(workspace.name), ...s.draft }),
           );
           setArticles(a);
+          setCmsCategories(content.categories);
           setDomain(d);
           setHostname(d?.hostname || '');
           setMetrics(m);
@@ -611,6 +615,7 @@ export default function WebsiteBuilder({
               {[
                 ['branding', 'Branding & typography'],
                 ['header', 'Header & hero'],
+                ['categories', 'Category settings'],
                 ['footer', 'Footer & SEO'],
                 ['css', 'Custom CSS'],
               ].map(([key, label]) => (
@@ -698,6 +703,20 @@ export default function WebsiteBuilder({
             <aside className="card wb-settings">
               <h2>{section ? sectionTypes[section.type] : 'Customization'}</h2>
               <fieldset disabled={busy} className="wb-fields">
+                {selected === 'categories' && (
+                  <CategorySettings
+                    categories={Array.from(
+                      new Map(
+                        [...cmsCategories, ...categoriesOf(articles)].map(
+                          (c) => [c.name, c],
+                        ),
+                      ).values(),
+                    )}
+                    articles={articles}
+                    config={config}
+                    onChange={(value) => update('categorySettings', value)}
+                  />
+                )}
                 {selected === 'branding' && (
                   <>
                     <label>

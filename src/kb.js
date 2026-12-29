@@ -1,3 +1,4 @@
+import { cleanCategorySettings } from './categorySettings';
 import {
   configured,
   delivery,
@@ -45,6 +46,7 @@ export function defaultConfig(name = 'Knowledge Base') {
     layout: 'help-center',
     gridColumns: 3,
     cardSize: 'comfortable',
+    categorySettings: [],
     supportUrl: '',
     description: 'Answers and guides from our team.',
     logo: '',
@@ -125,6 +127,7 @@ export function cleanConfig(input) {
   c.supportUrl = safeUrl(c.supportUrl);
   c.theme = c.theme === 'dark' ? 'dark' : 'light';
   c.css = safeCss(c.css);
+  c.categorySettings = cleanCategorySettings(c.categorySettings);
   for (const key of ['navigation', 'footerLinks'])
     c[key] = (Array.isArray(c[key]) ? c[key] : [])
       .filter((l) => l && typeof l === 'object')

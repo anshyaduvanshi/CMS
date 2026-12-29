@@ -255,3 +255,32 @@
     margin-top: 12px;
   }
 }
+
+.wb-category-settings {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.wb-category-settings label {
+  display: grid;
+  gap: 6px;
+}
+.wb-category-settings textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+.wb-category-order {
+  padding-left: 22px;
+}
+.wb-category-order li {
+  margin-bottom: 14px;
+}
+.wb-category-order li > span {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-bottom: 6px;
+}
+.wb-category-order button {
+  padding: 6px 10px;
+  margin-right: 6px;
+}
