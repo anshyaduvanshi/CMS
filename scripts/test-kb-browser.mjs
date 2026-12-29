@@ -186,10 +186,30 @@ try {
     await evaluate("document.querySelector('iframe').contentWindow.innerWidth"),
     1200,
   );
+  const previewColumns = () =>
+    evaluate(
+      "(()=>{const f=document.querySelector('iframe'); return f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.kb-section-categories .kb-cards')).gridTemplateColumns.split(' ').length;})()",
+    );
+  assert.equal(await previewColumns(), 3);
+  await evaluate(
+    "(()=>{const select=[...document.querySelectorAll('label')].find(l=>l.textContent.trim().startsWith('New section')).querySelector('select'); select.value='popular'; select.dispatchEvent(new Event('change',{bubbles:true}));})()",
+  );
+  await click('Add section');
+  await wait(
+    "document.querySelector('iframe').contentDocument.querySelector('.kb-section-pair')!==null",
+  );
+  assert.equal(
+    await evaluate(
+      "(()=>{const f=document.querySelector('iframe');return f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.kb-section-pair')).gridTemplateColumns.split(' ').length;})()",
+    ),
+    2,
+  );
   await click('Tablet');
   await wait("document.querySelector('iframe').contentWindow.innerWidth===768");
+  assert.equal(await previewColumns(), 2);
   await click('Mobile');
   await wait("document.querySelector('iframe').contentWindow.innerWidth===390");
+  assert.equal(await previewColumns(), 1);
   await click('Desktop');
   await wait(
     "document.querySelector('iframe').contentWindow.innerWidth===1200",
@@ -239,6 +259,72 @@ try {
   assert.equal(
     await evaluate("Boolean(document.querySelector('.kb-layout-help-center'))"),
     true,
+  );
+  assert.equal(
+    await evaluate(
+      "getComputedStyle(document.querySelector('.kb-section-categories .kb-cards')).gridTemplateColumns.split(' ').length",
+    ),
+    3,
+  );
+  assert.equal(
+    await evaluate(
+      "getComputedStyle(document.querySelector('.kb-section-pair')).gridTemplateColumns.split(' ').length",
+    ),
+    2,
+  );
+  assert.equal(
+    await evaluate(
+      "getComputedStyle(document.querySelector('.kb-root')).getPropertyValue('--kb-bg').trim()",
+    ),
+    '#fff',
+  );
+  await evaluate(
+    "document.querySelector('.kb-root').classList.replace('kb-light','kb-dark')",
+  );
+  assert.equal(
+    await evaluate(
+      "getComputedStyle(document.querySelector('.kb-root')).getPropertyValue('--kb-bg').trim()",
+    ),
+    '#111827',
+  );
+  await evaluate(
+    "document.querySelector('.kb-root').classList.replace('kb-dark','kb-light')",
+  );
+  for (const [width, columns] of [
+    [768, 2],
+    [390, 1],
+  ]) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: width === 390,
+    });
+    assert.equal(
+      await evaluate(
+        "getComputedStyle(document.querySelector('.kb-section-categories .kb-cards')).gridTemplateColumns.split(' ').length",
+      ),
+      columns,
+    );
+    assert.equal(
+      await evaluate(
+        "getComputedStyle(document.querySelector('.kb-section-pair')).gridTemplateColumns.split(' ').length",
+      ),
+      1,
+    );
+    assert.equal(
+      await evaluate('document.documentElement.scrollWidth>window.innerWidth'),
+      false,
+    );
+  }
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1600,
+    height: 1100,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  console.log(
+    'PASS responsive category columns, paired sections, light/dark themes and no homepage overflow',
   );
   await writeFile(
     'test-results/kb-desktop.png',

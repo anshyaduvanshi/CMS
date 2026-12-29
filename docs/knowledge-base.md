@@ -118,3 +118,19 @@ The ZapBills Help Center layout is shared by preview and the live reader. Existi
 sections and content are retained. Choose Standard to use the existing light/dark
 theme. Set Contact support URL to your real support page or mailto address to show
 support links in the header and footer. No support destination is assumed.
+
+
+### Responsive homepage cards
+
+Website Builder > Customization includes **Desktop grid columns** (2, 3, or 4;
+default 3) and **Card size** (Compact, Comfortable, or Large). Tablet category
+layouts use two columns and phones use one. These settings follow the normal
+draft/publish flow and require no database migration. Existing configurations
+receive the defaults when read; no categories, articles, or sections are added.
+
+When both Recent and Popular sections are enabled, their first instances share
+a row at the first one's configured position on desktop and stack on smaller
+screens. Other sections and stored section order are retained. The help-center
+layout now honors the selected light/dark theme. Reduced-motion preferences
+disable the card zoom animation. Builder iframe previews use the same styling
+and responsive breakpoints as the published reader.

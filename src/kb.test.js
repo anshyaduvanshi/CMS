@@ -8,6 +8,7 @@ import {
   safeCss,
   safeUrl,
   localList,
+  homepageRows,
 } from './kb';
 const workspace = sampleWorkspace;
 const service = websiteRepository(true);
@@ -141,4 +142,40 @@ it('searches all relevant published fields with title relevance and pagination',
     '2',
   );
   expect(localList(articles, { query: 'setup' }).total).toBe(1);
+});
+
+it('defaults and validates card settings without losing existing configuration', () => {
+  expect(cleanConfig({ name: 'Existing site' })).toMatchObject({
+    name: 'Existing site',
+    gridColumns: 3,
+    cardSize: 'comfortable',
+  });
+  expect(cleanConfig({ gridColumns: 99, cardSize: 'invalid' })).toMatchObject({
+    gridColumns: 3,
+    cardSize: 'comfortable',
+  });
+  expect(cleanConfig({ gridColumns: '4', cardSize: 'large' })).toMatchObject({
+    gridColumns: 4,
+    cardSize: 'large',
+  });
+});
+it('pairs enabled recent/popular sections without mutating saved order or losing duplicates', () => {
+  const sections = ['hero', 'popular', 'text', 'recent', 'recent'].map(
+    (type, id) => ({ id, type, enabled: true }),
+  );
+  const before = JSON.stringify(sections);
+  expect(homepageRows(sections).map((row) => row.map((s) => s.id))).toEqual([
+    [0],
+    [1, 3],
+    [2],
+    [4],
+  ]);
+  expect(JSON.stringify(sections)).toBe(before);
+  sections[1].enabled = false;
+  expect(homepageRows(sections).map((row) => row.map((s) => s.id))).toEqual([
+    [0],
+    [2],
+    [3],
+    [4],
+  ]);
 });

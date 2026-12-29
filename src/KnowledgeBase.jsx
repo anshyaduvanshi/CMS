@@ -13,7 +13,13 @@ import {
   CircleHelp,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { cleanConfig, kbPublic, readRecent, remember } from './kb';
+import {
+  cleanConfig,
+  kbPublic,
+  readRecent,
+  remember,
+  homepageRows,
+} from './kb';
 import { configured, delivery } from './data';
 import { sanitize } from './content';
 import './kb.css';
@@ -535,9 +541,10 @@ export function KnowledgeView({
   }
   return (
     <div
-      className={`kb-root kb-${c.theme} kb-layout-${c.layout}`}
+      className={`kb-root kb-${c.theme} kb-layout-${c.layout} kb-card-size-${c.cardSize}`}
       style={{
         '--kb-primary': c.primary,
+        '--kb-grid-columns': c.gridColumns,
         '--kb-secondary': c.secondary,
         fontFamily: c.font,
         fontSize: c.fontSize,
@@ -601,21 +608,28 @@ export function KnowledgeView({
           )}
           {!kind ? (
             <>
-              {c.sections
-                .filter((s) => s.enabled)
-                .map((s) => (
-                  <Section
-                    key={s.id}
-                    section={s}
-                    site={site}
-                    api={api}
-                    base={base}
-                    preview={preview}
-                    onSearch={(q) =>
-                      navigate(`${base}/search?q=${encodeURIComponent(q)}`)
-                    }
-                  />
-                ))}
+              {homepageRows(c.sections).map((row) => (
+                <div
+                  key={row[0].id}
+                  className={
+                    row.length === 2 ? 'kb-section-pair' : 'kb-home-row'
+                  }
+                >
+                  {row.map((s) => (
+                    <Section
+                      key={s.id}
+                      section={s}
+                      site={site}
+                      api={api}
+                      base={base}
+                      preview={preview}
+                      onSearch={(q) =>
+                        navigate(`${base}/search?q=${encodeURIComponent(q)}`)
+                      }
+                    />
+                  ))}
+                </div>
+              ))}
               {!c.sections.some((s) => s.enabled) && (
                 <section className="kb-section">
                   <h1>{c.name}</h1>

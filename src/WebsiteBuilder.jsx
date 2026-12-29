@@ -713,6 +713,35 @@ export default function WebsiteBuilder({
                       </select>
                     </label>
                     <label>
+                      Desktop grid columns
+                      <select
+                        value={config.gridColumns}
+                        onChange={(e) =>
+                          update('gridColumns', Number(e.target.value))
+                        }
+                      >
+                        <option value={2}>2 columns</option>
+                        <option value={3}>3 columns</option>
+                        <option value={4}>4 columns</option>
+                      </select>
+                    </label>
+                    <label>
+                      Card size
+                      <select
+                        value={config.cardSize}
+                        onChange={(e) => update('cardSize', e.target.value)}
+                      >
+                        <option value="compact">Compact</option>
+                        <option value="comfortable">Comfortable</option>
+                        <option value="large">Large</option>
+                      </select>
+                    </label>
+                    <small>
+                      Category grids use two columns on tablets and one on
+                      phones. Recent and popular sections share a row on desktop
+                      when both are enabled.
+                    </small>
+                    <label>
                       Website layout
                       <select
                         value={config.layout}

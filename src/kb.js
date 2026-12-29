@@ -43,6 +43,8 @@ export function defaultConfig(name = 'Knowledge Base') {
     name,
     siteType: 'knowledge-base',
     layout: 'help-center',
+    gridColumns: 3,
+    cardSize: 'comfortable',
     supportUrl: '',
     description: 'Answers and guides from our team.',
     logo: '',
@@ -113,6 +115,12 @@ export function cleanConfig(input) {
   c.font = fonts.includes(c.font) ? c.font : fonts[0];
   c.fontSize = Math.min(22, Math.max(14, Number(c.fontSize) || 16));
   c.siteType = c.siteType === 'blog' ? 'blog' : 'knowledge-base';
+  c.gridColumns = [2, 3, 4].includes(Number(c.gridColumns))
+    ? Number(c.gridColumns)
+    : 3;
+  c.cardSize = ['compact', 'comfortable', 'large'].includes(c.cardSize)
+    ? c.cardSize
+    : 'comfortable';
   c.layout = c.layout === 'standard' ? 'standard' : 'help-center';
   c.supportUrl = safeUrl(c.supportUrl);
   c.theme = c.theme === 'dark' ? 'dark' : 'light';
@@ -553,4 +561,19 @@ function withNeighbors(article, articles) {
   );
   const index = sorted.findIndex((a) => a.id === article.id);
   return { ...article, previous: sorted[index - 1], next: sorted[index + 1] };
+}
+
+// Pair the first enabled recent/popular sections at their first configured position.
+// The stored section order and all other sections remain untouched.
+export function homepageRows(sections) {
+  const visible = sections.filter((section) => section.enabled);
+  const recent = visible.find((section) => section.type === 'recent');
+  const popular = visible.find((section) => section.type === 'popular');
+  if (!recent || !popular) return visible.map((section) => [section]);
+  const pair = visible.filter(
+    (section) => section === recent || section === popular,
+  );
+  return visible.flatMap((section) =>
+    section === pair[0] ? [pair] : section === pair[1] ? [] : [[section]],
+  );
 }

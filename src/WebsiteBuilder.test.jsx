@@ -21,6 +21,8 @@ it('saves, publishes, edits and unpublishes through the builder', async () => {
     <WebsiteBuilder workspace={sampleWorkspace} repo={repository(true)} demo />,
   );
   await screen.findByRole('heading', { name: 'Website Builder' });
+  await user.selectOptions(screen.getByLabelText('Desktop grid columns'), '4');
+  await user.selectOptions(screen.getByLabelText('Card size'), 'large');
   await user.clear(screen.getByLabelText('Website name'));
   await user.type(screen.getByLabelText('Website name'), 'Team Docs');
   await user.click(screen.getByRole('button', { name: 'Save Draft' }));
@@ -33,6 +35,10 @@ it('saves, publishes, edits and unpublishes through the builder', async () => {
   expect((await kbPublic.site(sampleWorkspace.slug)).config.name).toBe(
     'Team Docs',
   );
+  expect((await kbPublic.site(sampleWorkspace.slug)).config).toMatchObject({
+    gridColumns: 4,
+    cardSize: 'large',
+  });
   await user.click(screen.getByRole('button', { name: 'Add section' }));
   expect(screen.getByLabelText('Section heading').value).toBe('Custom text');
   await user.click(screen.getByRole('button', { name: 'Unpublish Website' }));
