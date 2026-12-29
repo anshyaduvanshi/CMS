@@ -51,6 +51,7 @@ const config = {
     'import.meta.env.VITE_SUPABASE_URL': '""',
     'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': '""',
     'import.meta.env.VITE_CMS_HOSTNAME': '""',
+    'import.meta.env.VITE_PUBLIC_WORKSPACE_SLUG': '""',
   },
   build: { outDir, emptyOutDir: false, chunkSizeWarningLimit: 1500 },
   preview: { host: '127.0.0.1', port: 4183, strictPort: true, headers },
@@ -179,7 +180,7 @@ try {
   );
   await click('Website Builder');
   await wait(
-    "document.querySelector('iframe')?.contentDocument?.querySelector('.kb-hero h1')?.textContent==='How can we help?'",
+    "document.querySelector('iframe')?.contentDocument?.querySelector('.kb-hero h1')?.textContent==='How can we help you?'",
   );
   assert.equal(
     await evaluate("document.querySelector('iframe').contentWindow.innerWidth"),
@@ -234,6 +235,11 @@ try {
   await wait(
     "document.querySelector('.kb-hero h1')?.textContent==='Browser-tested help center'",
   );
+  await wait("window.location.pathname==='/knowledge-base'");
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('.kb-layout-help-center'))"),
+    true,
+  );
   await writeFile(
     'test-results/kb-desktop.png',
     Buffer.from(
@@ -268,6 +274,9 @@ try {
   assert.equal(
     await evaluate('document.title'),
     'Welcome to your ZapBills workspace | ZapBills',
+  );
+  await wait(
+    "window.location.pathname==='/knowledge-base/article/welcome-to-zapbills'",
   );
   await click('Helpful');
   await wait("document.body.textContent.includes('Thanks for your feedback.')");

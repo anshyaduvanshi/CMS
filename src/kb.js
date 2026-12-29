@@ -41,6 +41,9 @@ export function newSection(type) {
 export function defaultConfig(name = 'Knowledge Base') {
   return {
     name,
+    siteType: 'knowledge-base',
+    layout: 'help-center',
+    supportUrl: '',
     description: 'Answers and guides from our team.',
     logo: '',
     favicon: '',
@@ -49,8 +52,8 @@ export function defaultConfig(name = 'Knowledge Base') {
     font: fonts[0],
     fontSize: 16,
     theme: 'light',
-    heading: 'How can we help?',
-    subtitle: 'Find answers, explore guides, and get more from your workspace.',
+    heading: 'How can we help you?',
+    subtitle: 'Find answers, setup guides and troubleshooting solutions.',
     heroColor: '#eff6ff',
     heroImage: '',
     searchPlaceholder: 'Search the knowledge base…',
@@ -109,6 +112,9 @@ export function cleanConfig(input) {
     c[key] = safeUrl(c[key], true);
   c.font = fonts.includes(c.font) ? c.font : fonts[0];
   c.fontSize = Math.min(22, Math.max(14, Number(c.fontSize) || 16));
+  c.siteType = c.siteType === 'blog' ? 'blog' : 'knowledge-base';
+  c.layout = c.layout === 'standard' ? 'standard' : 'help-center';
+  c.supportUrl = safeUrl(c.supportUrl);
   c.theme = c.theme === 'dark' ? 'dark' : 'light';
   c.css = safeCss(c.css);
   for (const key of ['navigation', 'footerLinks'])

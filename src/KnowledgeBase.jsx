@@ -1,3 +1,17 @@
+import {
+  websiteBase,
+  publicWorkspaceSlug,
+  isCleanPublicPath,
+  normalizePublicPath,
+} from './publicRoutes';
+import {
+  Rocket,
+  RefreshCw,
+  Layers,
+  CreditCard,
+  Wrench,
+  CircleHelp,
+} from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { cleanConfig, kbPublic, readRecent, remember } from './kb';
 import { configured, delivery } from './data';
@@ -185,13 +199,25 @@ function Section({ section, site, api, base, preview, onSearch }) {
       <h2>{section.heading}</h2>
       {section.type === 'categories' ? (
         <div className="kb-cards">
-          {categories.slice(0, section.limit).map((cat) => (
+          {categories.slice(0, section.limit).map((cat, index) => (
             <a
               className="kb-card"
               href={`${base}/category/${cat.slug}`}
               key={cat.slug}
             >
-              <span className="kb-folder">▤</span>
+              <span className="kb-folder">
+                {(() => {
+                  const Icon = [
+                    Rocket,
+                    RefreshCw,
+                    Layers,
+                    CreditCard,
+                    Wrench,
+                    CircleHelp,
+                  ][index % 6];
+                  return <Icon size={20} aria-hidden="true" />;
+                })()}
+              </span>
               <h3>{cat.name}</h3>
               <p>
                 {cat.count} {cat.count === 1 ? 'article' : 'articles'} →
@@ -459,12 +485,13 @@ export function KnowledgeView({
   preview = false,
   initialPath,
   onNavigate,
+  basePath,
 }) {
   const site = useMemo(
     () => ({ ...raw, config: cleanConfig(raw.config) }),
     [raw],
   );
-  const base = `/kb/${site.slug}`;
+  const base = basePath ?? websiteBase(site.slug, site.config);
   const [path, setPath] = useState(initialPath || base);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -475,7 +502,10 @@ export function KnowledgeView({
     setMenu(false);
     onNavigate?.(next);
   };
-  const url = new URL(path, 'https://preview.invalid');
+  const url = new URL(
+    basePath ? path : normalizePublicPath(path, site.slug, site.config),
+    'https://preview.invalid',
+  );
   const rest = url.pathname.slice(base.length).split('/').filter(Boolean);
   const [kind, identifier] = rest;
   const c = site.config;
@@ -505,7 +535,7 @@ export function KnowledgeView({
   }
   return (
     <div
-      className={`kb-root kb-${c.theme}`}
+      className={`kb-root kb-${c.theme} kb-layout-${c.layout}`}
       style={{
         '--kb-primary': c.primary,
         '--kb-secondary': c.secondary,
@@ -522,8 +552,12 @@ export function KnowledgeView({
         <a className="kb-brand" href={base}>
           {c.logo && <img src={c.logo} alt="" />}
           <strong>{c.name}</strong>
+          <span className="kb-brand-label">
+            {c.siteType === 'blog' ? 'Blog' : 'Help Center'}
+          </span>
         </a>
         <nav aria-label="Header navigation">
+          {c.supportUrl && <a href={c.supportUrl}>Contact Support</a>}
           {c.navigation.map((l, i) => (
             <a href={l.url} key={i}>
               {l.label}
@@ -632,11 +666,22 @@ export function KnowledgeView({
       </div>
       <footer className="kb-footer">
         <div>
-          <strong>{c.name}</strong>
-          <p>{c.description}</p>
+          <strong>
+            {c.layout === 'help-center' ? 'Still need help?' : c.name}
+          </strong>
+          <p>
+            {c.layout === 'help-center'
+              ? 'Contact our support team.'
+              : c.description}
+          </p>
           <p>{c.footer}</p>
         </div>
         <nav aria-label="Footer navigation">
+          {c.supportUrl && (
+            <a className="kb-button" href={c.supportUrl}>
+              Contact Support
+            </a>
+          )}
           {c.footerLinks.map((l, i) => (
             <a href={l.url} key={i}>
               {l.label}
@@ -649,7 +694,7 @@ export function KnowledgeView({
 }
 export default function KnowledgeBase({ domain = false }) {
   const [path, setPath] = useState(
-    window.location.pathname + window.location.search,
+    window.location.pathname + window.location.search + window.location.hash,
   );
   const [resolved, setResolved] = useState(null);
   const [resolveError, setResolveError] = useState('');
@@ -670,18 +715,30 @@ export default function KnowledgeBase({ domain = false }) {
   }, [domain]);
   const slug = domain
     ? resolved
-    : new URL(path, window.location.origin).pathname.split('/')[2];
+    : isCleanPublicPath(new URL(path, window.location.origin).pathname)
+      ? publicWorkspaceSlug
+      : new URL(path, window.location.origin).pathname.split('/')[2];
   const state = useRequest(() => (slug ? kbPublic.site(slug) : null), [slug]);
   useEffect(() => {
     const listener = () =>
       setPath(
         domain
           ? `/kb/${resolved}${window.location.pathname === '/' ? '' : window.location.pathname}${window.location.search}`
-          : window.location.pathname + window.location.search,
+          : window.location.pathname +
+              window.location.search +
+              window.location.hash,
       );
     window.addEventListener('popstate', listener);
     return () => window.removeEventListener('popstate', listener);
   }, [domain, resolved]);
+  useEffect(() => {
+    if (domain || !state.data) return;
+    const next = normalizePublicPath(path, slug, state.data.config);
+    if (next !== path) {
+      window.history.replaceState({}, '', next);
+      setPath(next);
+    }
+  }, [domain, state.data, slug, path]);
   useEffect(() => {
     if (!state.data) return;
     const config = cleanConfig(state.data.config);
@@ -738,6 +795,7 @@ export default function KnowledgeBase({ domain = false }) {
   return (
     <KnowledgeView
       site={state.data}
+      basePath={domain ? `/kb/${resolved}` : undefined}
       initialPath={path}
       onNavigate={(next) => {
         const actual = domain

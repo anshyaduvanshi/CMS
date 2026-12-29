@@ -1,3 +1,4 @@
+import { websiteBase } from './publicRoutes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { KnowledgeView } from './KnowledgeBase';
@@ -353,8 +354,10 @@ export default function WebsiteBuilder({
     sections.splice(to, 0, sections.splice(from, 1)[0]);
     update('sections', sections);
   }
-  const publicUrl = new URL(`/kb/${workspace.slug}`, window.location.origin)
-    .href;
+  const publicUrl = new URL(
+    websiteBase(workspace.slug, site?.published || config),
+    window.location.origin,
+  ).href;
   const imageField = (key, label) => (
     <fieldset>
       <legend>{label}</legend>
@@ -406,7 +409,7 @@ export default function WebsiteBuilder({
     <section className="website-builder">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">HOSTED + HEADLESS</span>
+          <span className="eyebrow">YOUR COMPANY WEBSITE</span>
           <h1>Website Builder</h1>
           <p className="muted">
             Design your help center. Publish when it is ready.
@@ -697,6 +700,37 @@ export default function WebsiteBuilder({
               <fieldset disabled={busy} className="wb-fields">
                 {selected === 'branding' && (
                   <>
+                    <label>
+                      Website type
+                      <select
+                        value={config.siteType}
+                        onChange={(e) => update('siteType', e.target.value)}
+                      >
+                        <option value="knowledge-base">
+                          Knowledge Base (/knowledge-base)
+                        </option>
+                        <option value="blog">Blog (/blog)</option>
+                      </select>
+                    </label>
+                    <label>
+                      Website layout
+                      <select
+                        value={config.layout}
+                        onChange={(e) => update('layout', e.target.value)}
+                      >
+                        <option value="help-center">
+                          ZapBills Help Center
+                        </option>
+                        <option value="standard">
+                          Standard (use theme colors)
+                        </option>
+                      </select>
+                    </label>
+                    <Field
+                      label="Contact support URL"
+                      value={config.supportUrl}
+                      onChange={(v) => update('supportUrl', v)}
+                    />
                     <Field
                       label="Website name"
                       value={config.name}

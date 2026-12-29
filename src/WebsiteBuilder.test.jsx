@@ -99,3 +99,36 @@ it('offers search suggestions and highlights submitted search results', async ()
   await screen.findByRole('heading', { name: 'Search results for “invoice”' });
   await screen.findByRole('heading', { name: 'Create your first invoice' });
 });
+
+it('publishes the blog URL only after publishing the website type change', async () => {
+  const user = userEvent.setup();
+  render(
+    <WebsiteBuilder workspace={sampleWorkspace} repo={repository(true)} demo />,
+  );
+  await screen.findByRole('heading', { name: 'Website Builder' });
+  await user.click(screen.getByRole('button', { name: 'Publish Website' }));
+  expect(
+    (
+      await screen.findByRole('link', { name: /Open Live Website/ })
+    ).getAttribute('href'),
+  ).toMatch(/\/knowledge-base$/);
+  await user.selectOptions(screen.getByLabelText('Website type'), 'blog');
+  await user.click(screen.getByRole('button', { name: 'Save Draft' }));
+  await screen.findByText(
+    'Website draft saved. Your live design is unchanged.',
+  );
+  expect(
+    screen
+      .getByRole('link', { name: /Open Live Website/ })
+      .getAttribute('href'),
+  ).toMatch(/\/knowledge-base$/);
+  await user.click(screen.getByRole('button', { name: 'Publish Website' }));
+  await screen.findByText(
+    'Website published. Article publication status is unchanged.',
+  );
+  expect(
+    screen
+      .getByRole('link', { name: /Open Live Website/ })
+      .getAttribute('href'),
+  ).toMatch(/\/blog$/);
+});

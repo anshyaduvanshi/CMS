@@ -1,3 +1,4 @@
+import { isCleanPublicPath } from './publicRoutes';
 import {
   lazy,
   Suspense,
@@ -13,11 +14,9 @@ import {
   FolderOpen,
   Image,
   Blocks,
-  Code2,
   Settings,
   Plus,
   Search,
-  ExternalLink,
   LogOut,
   ChevronRight,
   FileText,
@@ -60,7 +59,6 @@ const navigation = [
   ['Media', Image],
   ['Templates', Blocks],
   ['Website Builder', Globe],
-  ['API & delivery', Code2],
   ['Settings', Settings],
 ];
 const date = (value) =>
@@ -331,77 +329,6 @@ function Categories({
   );
 }
 
-function ApiPage({ workspace, demo }) {
-  const endpoint = `${import.meta.env.VITE_SUPABASE_URL || 'https://YOUR-PROJECT.supabase.co'}/rest/v1/rpc/list_published_articles`;
-  const example = `fetch('${endpoint}', {\n  method: 'POST',\n  headers: {\n    'apikey': 'YOUR_PUBLISHABLE_KEY',\n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    workspace_slug: '${workspace.slug}',\n    page_size: 20,\n    page_offset: 0\n  })\n}).then(response => {\n  if (!response.ok) throw new Error('Content request failed');\n  return response.json();\n});`;
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">CREATE HERE. PUBLISH ANYWHERE.</span>
-          <h1>API & delivery</h1>
-          <p className="muted">
-            Your content, ready for your company's website.
-          </p>
-        </div>
-        <a
-          className="button primary"
-          href={`/example?workspace=${workspace.slug}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ExternalLink size={16} />
-          Open example website
-        </a>
-      </div>
-      {demo && (
-        <div className="notice">
-          Sample mode uses this browser's local data. Connect Supabase to enable
-          the real HTTP API.
-        </div>
-      )}
-      <div className="api-grid">
-        <div className="card padded">
-          <h2>Connect your website</h2>
-          <p>
-            Use your public project key and workspace slug to read published
-            articles. No visitor login is needed.
-          </p>
-          <pre className="code-sample">
-            <code>{example}</code>
-          </pre>
-        </div>
-        <aside className="card padded">
-          <Globe className="green" size={30} />
-          <h3>Only published content</h3>
-          <p className="muted">
-            Drafts and workspace membership are never returned by these delivery
-            functions.
-          </p>
-          <label>
-            Workspace slug
-            <input readOnly value={workspace.slug} />
-          </label>
-          <h4>Fetch a single article</h4>
-          <p className="muted">
-            POST to <code>/rest/v1/rpc/get_published_article</code> with{' '}
-            <code>workspace_slug</code> and <code>article_slug</code>.
-          </p>
-          <h4>Render safely</h4>
-          <p className="muted">
-            Sanitize the returned HTML before displaying it. See the example
-            website and README for a complete integration.
-          </p>
-          <p className="muted">
-            This is a public API. A workspace slug or publishable key is not a
-            secret or access token.
-          </p>
-        </aside>
-      </div>
-    </>
-  );
-}
-
 function WorkspaceSettings({ workspace, repo, run, busy, onUpdate, demo }) {
   const [name, setName] = useState(workspace.name);
   return (
@@ -484,7 +411,8 @@ export default function App() {
       }
     >
       {window.location.pathname === '/kb' ||
-      window.location.pathname.startsWith('/kb/') ? (
+      window.location.pathname.startsWith('/kb/') ||
+      isCleanPublicPath(window.location.pathname) ? (
         <KnowledgeBase />
       ) : configured &&
         import.meta.env.VITE_CMS_HOSTNAME &&
@@ -907,8 +835,8 @@ function Studio() {
               <br />
               Built to grow with you.
             </p>
-            <button onClick={() => navigate('API & delivery')}>
-              Explore the API <ChevronRight size={15} />
+            <button onClick={() => navigate('Website Builder')}>
+              Build your website <ChevronRight size={15} />
             </button>
           </div>
           <div className="user-row">
@@ -970,8 +898,8 @@ function Studio() {
                 <strong>Make yourself at home.</strong> This is sample content,
                 saved only in this browser.
               </span>
-              <button onClick={() => navigate('API & delivery')}>
-                Connect your website <ChevronRight size={15} />
+              <button onClick={() => navigate('Website Builder')}>
+                Design your website <ChevronRight size={15} />
               </button>
             </div>
           )}
@@ -1132,18 +1060,6 @@ function Studio() {
                         <div />
                       </div>
                     </section>
-                    <section className="card delivery-promo">
-                      <span className="eyebrow">BUILT TO BE HEADLESS</span>
-                      <h2>Your website. Your style.</h2>
-                      <p>
-                        Manage content here. Deliver it to any website through a
-                        simple API.
-                      </p>
-                      <button onClick={() => setPage('API & delivery')}>
-                        See how it works <ChevronRight size={16} />
-                      </button>
-                      <Code2 size={70} className="delivery-decoration" />
-                    </section>
                   </div>
                 </>
               )}
@@ -1293,9 +1209,6 @@ function Studio() {
                   demo={demo}
                   onDirtyChange={setWebsiteDirty}
                 />
-              )}
-              {page === 'API & delivery' && (
-                <ApiPage workspace={workspace} demo={demo} />
               )}
               {page === 'Settings' && (
                 <WorkspaceSettings

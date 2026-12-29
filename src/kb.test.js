@@ -24,7 +24,7 @@ it('keeps website drafts separate from live snapshots and headless publications'
   config.heading = 'Unpublished change';
   site = await service.save(workspace, site, config, 'draft');
   expect((await kbPublic.site(workspace.slug)).config.heading).toBe(
-    'How can we help?',
+    'How can we help you?',
   );
   await expect(
     service.save(workspace, { ...site, revision: 1 }, config, 'publish'),

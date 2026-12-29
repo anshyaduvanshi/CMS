@@ -95,3 +95,26 @@ Hosted Supabase execution, real storage uploads, Netlify HTTPS/deep links and re
 - `README.md`, `.env.example`, this guide: rollout and configuration documentation.
 
 The pre-existing `src/Templates.test.jsx` working-tree change was preserved.
+
+
+## Company public URLs
+
+The company deployment now serves `/knowledge-base` (default) or `/blog`, selected
+under Website Builder > Customization > Website type. Publish the configuration
+to change the live URL. Both entry paths resolve to the published website type;
+they are alternative addresses for one website, not separate content collections.
+Article, category, search, query string and pagination paths remain supported.
+The old `/kb/<workspace-slug>` address for the configured company redirects in the
+browser to the clean address, including deep links. Other workspaces keep their
+existing `/kb/<workspace-slug>` addresses. Existing delivery RPCs are unchanged.
+
+Set `VITE_PUBLIC_WORKSPACE_SLUG` in Netlify build environment to the company's
+existing workspace slug (defaults to `recall-ai`), then rebuild/deploy. This is a
+public routing identifier, not a credential. No database migration is needed.
+Sample mode maps the sample workspace. The API & delivery CMS screen has been
+removed; the underlying APIs and the example reader remain available.
+
+The ZapBills Help Center layout is shared by preview and the live reader. Existing
+sections and content are retained. Choose Standard to use the existing light/dark
+theme. Set Contact support URL to your real support page or mailto address to show
+support links in the header and footer. No support destination is assumed.
