@@ -159,6 +159,8 @@ it('keeps category settings in drafts until publication and persists article ord
     screen.getByLabelText('Description'),
     'Step-by-step instructions',
   );
+  await user.clear(screen.getByLabelText('Action button text'));
+  await user.type(screen.getByLabelText('Action button text'), 'Begin setup');
   await user.selectOptions(
     screen.getByLabelText('Category layout type'),
     'steps',
@@ -180,6 +182,7 @@ it('keeps category settings in drafts until publication and persists article ord
   ).toMatchObject({
     displayTitle: 'Setup your connection',
     description: 'Step-by-step instructions',
+    actionText: 'Begin setup',
     layout: 'steps',
     icon: 'sync',
   });

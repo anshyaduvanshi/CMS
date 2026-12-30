@@ -134,3 +134,32 @@ screens. Other sections and stored section order are retained. The help-center
 layout now honors the selected light/dark theme. Reduced-motion preferences
 disable the card zoom animation. Builder iframe previews use the same styling
 and responsive breakpoints as the published reader.
+
+
+### Category cards, integration steps and FAQs
+
+Open **Website Builder > Category settings** to select a CMS category and edit
+its display title, description, icon, action text, display order, layout and
+published article order. Create categories and assign articles in the existing
+Categories/Articles screens. No category names or article content are hardcoded.
+Cards and sidebar navigation no longer show article counts.
+
+These presentation fields live in the existing website configuration JSON and
+follow its Save Draft/Publish Website workflow. They do not rename categories,
+change public URLs or expose unpublished articles. No migration is needed.
+Settings match the frozen category name on published articles, so the builder
+also lists historical published category names after a CMS category is renamed.
+Update the corresponding settings when deliberately moving articles to a newly
+named category. Categories without published articles stay absent publicly.
+
+Choose **Integration steps** for ordered horizontal cards and same-category
+previous/next step navigation, or **FAQ accordion** for complete answers opened
+inline. Ordering uses published article IDs; unlisted/new publications follow
+by publication date. FAQ content is fetched from the existing public article
+endpoint only when opened. Preview uses the same rendering and draft settings.
+
+The article editor now has **Insert video** for HTTPS hosted MP4/WebM video URLs.
+Images use the existing media picker. Videos retain browser playback controls,
+load on demand, and are sanitized; script embeds and arbitrary iframes remain
+unsupported. Deploy both the application and updated CSP headers to allow HTTPS
+video playback. A video must be accessible to the visitor at its supplied URL.

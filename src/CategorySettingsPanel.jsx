@@ -16,6 +16,9 @@ export default function CategorySettings({
   if (!category)
     return <p>Create a category in the CMS to customize its public card.</p>;
   const settings = categoryPresentation(category, config);
+  const draft = config.categorySettings?.find(
+    (c) => c.categoryName === category.name,
+  );
   const items = orderedCategoryArticles(
     articles.filter((a) => a.category === category.name),
     settings.articleOrder,
@@ -57,7 +60,7 @@ export default function CategorySettings({
         Display title
         <input
           maxLength={120}
-          value={settings.displayTitle}
+          value={draft?.displayTitle ?? category.name}
           onChange={(e) => update('displayTitle', e.target.value)}
         />
       </label>
@@ -87,7 +90,7 @@ export default function CategorySettings({
         Action button text
         <input
           maxLength={80}
-          value={settings.actionText}
+          value={draft?.actionText ?? settings.actionText}
           onChange={(e) => update('actionText', e.target.value)}
         />
       </label>

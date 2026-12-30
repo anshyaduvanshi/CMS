@@ -217,6 +217,16 @@ try {
   console.log(
     'PASS real-browser iframe renders at desktop, tablet and mobile widths',
   );
+  await click('Category settings');
+  await evaluate(
+    "(()=>{const input=[...document.querySelectorAll('.wb-settings label')].find(l=>l.textContent.startsWith('Display title')).querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Setup guide');input.dispatchEvent(new Event('input',{bubbles:true}));})()",
+  );
+  await evaluate(
+    "(()=>{const select=[...document.querySelectorAll('.wb-settings label')].find(l=>l.textContent.startsWith('Category layout type')).querySelector('select');select.value='steps';select.dispatchEvent(new Event('change',{bubbles:true}));})()",
+  );
+  await wait(
+    "[...document.querySelector('iframe').contentDocument.querySelectorAll('.kb-section-categories h3')].some(e=>e.textContent==='Setup guide')",
+  );
   await click('Header & hero');
   await evaluate(
     `(()=>{const input=[...document.querySelectorAll('.wb-settings label')].find(l=>l.textContent.startsWith('Homepage heading')).querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Browser-tested help center');input.dispatchEvent(new Event('input',{bubbles:true}));})()`,
@@ -326,12 +336,35 @@ try {
   console.log(
     'PASS responsive category columns, paired sections, light/dark themes and no homepage overflow',
   );
+  assert.equal(
+    await evaluate(
+      "/\\d+ articles?/.test(document.querySelector('.kb-section-categories').textContent)",
+    ),
+    false,
+  );
   await writeFile(
     'test-results/kb-desktop.png',
     Buffer.from(
       (await send('Page.captureScreenshot', { format: 'png' })).data,
       'base64',
     ),
+  );
+  await evaluate(
+    "[...document.querySelectorAll('.kb-section-categories a')].find(a=>a.textContent.includes('Setup guide')).click()",
+  );
+  await wait("document.querySelector('.kb-step-card')!==null");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.kb-category-heading h1').textContent",
+    ),
+    'Setup guide',
+  );
+  await evaluate("document.querySelector('.kb-step-card').click()");
+  await wait("document.querySelector('.kb-article h1')!==null");
+  await send('Page.navigate', { url: 'http://127.0.0.1:4183/knowledge-base' });
+  await wait("document.querySelector('.kb-hero')!==null");
+  console.log(
+    'PASS configured category cards and ordered integration step navigation',
   );
   await evaluate(
     `(()=>{const input=document.querySelector('.kb-search input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'invoice');input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();})()`,
